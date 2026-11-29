@@ -22,7 +22,9 @@ export default function Home() {
   const open = state.tasks.filter((t) => !t.done);
   const day = planOrder(state.tasks.filter((t) => t.today && (!t.done || sameDay(t.doneAt))));
   const dayOpen = day.filter((t) => !t.done);
-  const shown = all ? day : day.slice(0, LIMIT);
+  const fallback = day.length === 0 && open.length > 0;
+  const list = fallback ? planOrder(open) : day;
+  const shown = all ? list : list.slice(0, LIMIT);
   const next = dayOpen[0] ?? pickToday(state.tasks, 1)[0];
   const minutes = dayOpen.reduce((a, t) => a + t.minutes, 0);
   const projects = new Set(open.map((t) => t.project)).size;
@@ -48,19 +50,14 @@ export default function Home() {
         </div>
       </header>
 
-      <section aria-labelledby="hero-h">
-        <h1 id="hero-h" className="display text-4xl sm:text-5xl">Your work, organized.<br />Your day, planned.</h1>
-        <p className="mt-4 max-w-xl text-lg text-muted">Manage your tasks, organize your priorities, and turn complex work into manageable steps with AI.</p>
-      </section>
-
       <section aria-label="Create a task"><TaskComposer addToToday id="home-composer" /></section>
 
       <section aria-labelledby="day-h">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 id="day-h" className="text-2xl font-bold tracking-tight">My Day</h2>
+            <h2 id="day-h" className="text-2xl font-bold tracking-tight">{fallback ? "To do" : "My Day"}</h2>
             <p className="tnum text-sm text-muted">
-              {day.length ? `${dayOpen.length} to do · ${formatMinutes(minutes)} planned` : "Nothing planned for today yet"}
+              {day.length ? `${dayOpen.length} to do · ${formatMinutes(minutes)} planned` : fallback ? `${open.length} open · nothing planned for today yet` : "Nothing planned for today yet"}
             </p>
           </div>
           <div className="flex gap-2">
@@ -68,15 +65,15 @@ export default function Home() {
             {next && <Button variant="primary" onClick={startFocus}><Icon name="play" size={16} />Start focus</Button>}
           </div>
         </div>
-        {day.length ? (
+        {list.length ? (
           <>
             <ul className="flex flex-col divide-y divide-line rounded-[16px] border border-line bg-surface p-1">
               {shown.map((t, i) => <TaskRow key={t.id} task={t} index={i} expandable />)}
             </ul>
-            {day.length > LIMIT && (
+            {list.length > LIMIT && (
               <button onClick={() => setAll((a) => !a)} aria-expanded={all} className="mt-1 inline-flex min-h-11 items-center gap-1 text-[15px] font-semibold text-muted hover:text-ink">
                 <Icon name="chevron" size={16} className={all ? "rotate-90 transition-transform" : "transition-transform"} />
-                {all ? "Show fewer" : `Show ${day.length - LIMIT} more`}
+                {all ? "Show fewer" : `Show ${list.length - LIMIT} more`}
               </button>
             )}
           </>
