@@ -6,6 +6,7 @@ import { useApp } from "@/lib/store";
 import { useMedia } from "@/hooks/useMedia";
 import { Logo, Mark, Overlay, cx } from "@/components/ui";
 import { Icon } from "@/components/ui/Icon";
+import { LocalTime } from "@/components/ui/LocalTime";
 import { Toasts } from "@/components/ui/Toasts";
 import { AskPanel } from "@/components/assistant/AskPanel";
 import { BrainDump } from "@/components/modals/BrainDump";
@@ -47,12 +48,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {nav.map((n) => (
             <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined} title={n.label}
               className={cx("flex h-11 items-center gap-3 rounded-[10px] px-3 text-[15px] font-semibold transition-colors duration-[160ms]",
-                isActive(n.href) ? "bg-[#dce8d9] text-[#252044]" : "text-[#e6e2d8] hover:bg-white/10")}>
+                isActive(n.href) ? "bg-[#f7eddb] text-[#2e3320]" : "text-[#f2ead6] hover:bg-white/10")}>
               <Icon name={n.icon} /><span className="hidden lg:inline">{n.label}</span>
             </Link>
           ))}
         </nav>
         <div className="mt-auto flex flex-col gap-1 px-3 pb-5 lg:px-4">
+          <LocalTime className="tnum hidden px-3 pb-1 text-sm text-[#f2ead6] lg:block" />
           <Link href="/settings" aria-current={settingsPage ? "page" : undefined} title="Settings"
             className={cx("flex h-11 items-center gap-3 rounded-[10px] px-3 text-[15px] font-semibold hover:bg-white/10", settingsPage && "bg-white/15")}>
             <Icon name="settings" /><span className="hidden lg:inline">Settings</span>
@@ -63,23 +65,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Icon name={state.settings.theme === "dark" ? "sun" : "moon"} /><span className="hidden lg:inline">{state.settings.theme === "dark" ? "Light mode" : "Dark mode"}</span>
           </button>
           <div className="hidden items-center gap-3 px-3 py-2 lg:flex">
-            <span className="grid size-8 place-items-center rounded-full bg-[#4f805b] text-sm font-bold" aria-hidden>{(state.settings.name || "Me").slice(0, 1).toUpperCase()}</span>
-            <span className="truncate text-sm text-[#e6e2d8]">{state.settings.name || "Your profile"}</span>
+            <span className="grid size-8 place-items-center rounded-full bg-[#c05c35] text-sm font-bold" aria-hidden>{(state.settings.name || "Me").slice(0, 1).toUpperCase()}</span>
+            <span className="truncate text-sm text-[#f2ead6]">{state.settings.name || "Your profile"}</span>
           </div>
         </div>
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-bg/90 px-4 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-20 flex h-[calc(56px+env(safe-area-inset-top))] items-center justify-between border-b border-line bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
         <Logo />
-        <div className="flex">
+        <div className="flex items-center">
+          <LocalTime className="tnum mr-1 text-sm font-semibold text-muted" />
           <button onClick={() => setDrawer(true)} aria-label="Open AI Coach" className="grid size-11 place-items-center rounded-full text-ai-ink hover:bg-ai-soft"><Icon name="spark" /></button>
           <Link href="/settings" aria-label="Settings" className="grid size-11 place-items-center rounded-full hover:bg-sunk"><Icon name="settings" /></Link>
         </div>
       </header>
 
       <div className={cx("flex", showPanel && "xl:pr-[360px]")}>
-        <main id="main" key={path} className="page-enter mx-auto w-full max-w-[860px] px-4 pb-32 pt-8 sm:px-8 md:pb-16 md:pt-12">
+        <main id="main" key={path} className="page-enter mx-auto w-full max-w-[860px] px-4 pb-28 pt-5 sm:px-8 sm:pt-8 md:pb-16 md:pt-12">
           {children}
         </main>
       </div>
@@ -106,8 +109,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <nav aria-label="Primary" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }} className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
         {nav.map((n) => (
           <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined}
-            className={cx("flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-bold", isActive(n.href) ? "text-action" : "text-muted")}>
-            <Icon name={n.icon} /><span>{n.label}</span>
+            className={cx("flex h-16 min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-bold transition-colors", isActive(n.href) ? "text-action" : "text-muted")}>
+            <span className={cx("grid h-7 w-12 place-items-center rounded-full transition-colors duration-300", isActive(n.href) && "bg-action-soft")}><Icon name={n.icon} /></span><span className="whitespace-nowrap">{n.label}</span>
           </Link>
         ))}
       </nav>

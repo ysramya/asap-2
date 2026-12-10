@@ -9,7 +9,7 @@ export default function Settings() {
   const s = state.settings;
   return (
     <div className="flex flex-col gap-8">
-      <header><p className="eyebrow">Make it yours</p><h1 className="display mt-2 text-5xl">Settings</h1></header>
+      <header><p className="eyebrow">Make it yours</p><h1 className="display mt-2 text-4xl sm:text-5xl">Settings</h1></header>
 
       <Card className="p-6">
         <h2 className="text-lg font-bold">Name</h2>

@@ -5,6 +5,9 @@ import type { Garden as G } from "@/types";
 import { useApp } from "@/lib/store";
 import { DEF, LAWN, depthScale, isLiving, stageWord, wallet } from "@/lib/yard";
 import type { YardKind } from "@/types";
+import { foreground, lights, scenery } from "./Painted";
+import { useSky } from "./sky";
+import { flatItem } from "./Items";
 
 /**
  * An illustrated, layered backyard with one coherent breeze.
@@ -88,12 +91,12 @@ function wind(r: R, amp: number, period: number, worldX: number): Css {
 /* ───────────── foliage, trees ───────────── */
 function clusterData(r: R, radius: number) {
   const tones = ["", "", ""];
-  const n = Math.round(radius * 0.75) + 8;
+  const n = Math.round(radius * 1.15) + 10;
   for (let i = 0; i < n; i++) {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * radius * 0.92;
     const x = Math.cos(a) * d, y = Math.sin(a) * d * 0.82;
     const dir = Math.atan2(x, -y) / rad + between(r, -55, 55);
-    const L = between(r, radius * 0.26, radius * 0.44), W = L * between(r, 0.26, 0.42);
+    const L = between(r, radius * 0.2, radius * 0.38), W = L * between(r, 0.28, 0.46);
     const score = (x * 0.55 - y * 0.85) / radius + (r() - 0.5) * 0.6;
     tones[score > 0.36 ? 2 : score > -0.2 ? 1 : 0] += leaf(x, y, dir, L, W, between(r, -2.5, 2.5));
   }
@@ -108,7 +111,9 @@ function cluster(r: R, x: number, y: number, radius: number, o: TreeOpts, key: s
     <g key={key} transform={`translate(${f1(x)} ${f1(y)})`}>
       <g className={o.grow ? "fol" : undefined}>
         <g className="w" style={wind(r, 1.7, 8.5, o.ox)}>
+          <path d={c.blob} fill="var(--g-shadow)" opacity=".2" transform={`translate(${f1(-radius * 0.08)} ${f1(radius * 0.16)})`} />
           <path d={c.blob} fill="var(--g-l0)" />
+          <ellipse cx={f1(radius * 0.2)} cy={f1(-radius * 0.24)} rx={f1(radius * 0.58)} ry={f1(radius * 0.42)} fill="var(--g-l1)" opacity=".45" />
           {c.tones.map((d, i) => i === 0
             ? <path key={i} d={d} fill="var(--g-l0)" />
             : <g key={i} className="w1" style={wind(r, 2.7, 6.5, o.ox)}><path d={d} fill={`var(--g-l${i})`} /></g>)}
@@ -354,7 +359,10 @@ function Plant({ stage, idx, x }: { stage: number; idx: number; x: number }) {
 
 /* ───────────── yard items ───────────── */
 const rect = (x: number, y: number, w: number, h: number) => `M${x} ${y}h${w}v${h}h${-w}Z`;
-const Shadow = ({ rx, ry = 6 }: { rx: number; ry?: number }) => <ellipse cx="0" cy="2" rx={rx} ry={ry} fill="var(--g-shadow)" opacity=".22" />;
+/** Layered contact shadow: soft outer edge, darker where the object meets the ground. */
+const Shadow = ({ rx, ry = 6 }: { rx: number; ry?: number }) => (
+  <g fill="var(--g-shadow)"><ellipse cx="-4" cy="3" rx={rx * 1.25} ry={ry * 1.4} opacity=".09" /><ellipse cx="-2" cy="2" rx={rx} ry={ry} opacity=".16" /><ellipse cx="0" cy="1" rx={rx * 0.68} ry={ry * 0.55} opacity=".18" /></g>
+);
 
 function Gazebo() {
   let balus = "";
@@ -542,6 +550,8 @@ function TreeItem({ growth, seed, x, fresh }: { growth: number; seed: number; x:
   return <g transform={`scale(${growth === 2 ? 0.52 : 0.95})`}><Tree seed={300 + seed} ox={x} grow={fresh} /></g>;
 }
 function ItemArt({ kind, growth, seed, x, fresh = false }: { kind: YardKind; growth: number; seed: number; x: number; fresh?: boolean }) {
+  const flat = flatItem(kind, growth, seed);
+  if (flat) return flat;
   switch (kind) {
     case "flower": return <Plant stage={growth + 1} idx={seed} x={x} />;
     case "shrub": return <ShrubItem growth={growth} seed={seed} x={x} />;
@@ -640,7 +650,7 @@ function buildScene(uid: string) {
     </g>
   );
 
-  const back = (
+  const sky = (
     <>
       <defs>
         <linearGradient id={`${uid}sky`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--g-sky1)" /><stop offset=".62" stopColor="var(--g-sky2)" /><stop offset="1" stopColor="var(--g-sky3)" /></linearGradient>
@@ -648,41 +658,32 @@ function buildScene(uid: string) {
         <linearGradient id={`${uid}mead`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--g-meadow1)" /><stop offset="1" stopColor="var(--g-meadow2)" /></linearGradient>
         <linearGradient id={`${uid}haze`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--g-sky3)" stopOpacity=".0" /><stop offset="1" stopColor="var(--g-sky3)" stopOpacity=".55" /></linearGradient>
         <linearGradient id={`${uid}foot`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--g-shadow)" stopOpacity="0" /><stop offset="1" stopColor="var(--g-shadow)" stopOpacity=".32" /></linearGradient>
+        <linearGradient id={`${uid}ray`} gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="660"><stop offset="0" stopColor="var(--g-sun)" stopOpacity=".34" /><stop offset="1" stopColor="var(--g-sun)" stopOpacity="0" /></linearGradient>
       </defs>
       <rect width="1200" height="660" fill={`url(#${uid}sky)`} />
-      <ellipse className="glow" cx="930" cy="170" rx="420" ry="300" fill={`url(#${uid}glow)`} />
-      <circle cx="930" cy="170" r="40" fill="var(--g-sun)" opacity=".5" />
-      <g className="cloud" style={{ "--cd": "70s" } as Css}><path d="M120 150c30-16 70-20 110-8 28-12 70-10 96 6-34 10-70 12-100 8-30 8-72 8-106-6Z" fill="var(--g-cloud)" opacity=".55" /></g>
-      <g className="cloud" style={{ "--cd": "90s", animationDelay: "-30s" } as Css}><path d="M610 96c26-12 60-14 92-4 26-8 58-6 80 6-30 8-60 10-86 6-26 6-62 6-86-8Z" fill="var(--g-cloud)" opacity=".4" /></g>
-      <path d={ridgePath(far)} fill="var(--g-far)" />
-      {farTrees}
-      <path d={ridgePath(midH)} fill="var(--g-mid)" />
-      <rect y="330" width="1200" height="110" fill={`url(#${uid}haze)`} />
-      {midTrees}
-      <path d={ridgePath(near)} fill="var(--g-mid2)" />
-      {hedge}
-      <path d={rect(-12, FB - 40, 1224, 5) + rect(-12, FB - 16, 1224, 5)} fill="var(--g-fence-sh)" />
-      <path d={pick} fill="var(--g-fence)" />
-      <path d={shade} fill="var(--g-fence-sh)" opacity=".55" />
-      <path d={rect(-12, FB - 40, 1224, 5)} fill="var(--g-fence)" opacity=".5" />
-      <rect y={FB - 2} width="1200" height="260" fill={`url(#${uid}mead)`} />
-      <path d={stripes} fill="var(--g-stripe)" />
-      <rect y={FB - 2} width="1200" height="12" fill="var(--g-shadow)" opacity=".2" />
-      <path d={ticks} stroke="var(--g-gr0)" strokeWidth="1.1" strokeLinecap="round" fill="none" opacity=".55" />
-      <path d={wild} fill="var(--g-ivory)" opacity=".85" />
-      <path d={wildB} fill="var(--g-peach)" opacity=".8" />
-      {tufts.map((t) => t.el)}
     </>
   );
+  const back = (
+    <>
+      {scenery()}
+    </>
+  );
+  const motes = Array.from({ length: 16 }, (_, i) => (
+    <circle key={`mo${i}`} className="mote" cx={f1(540 + r() * 620)} cy={f1(260 + r() * 300)} r={f1(between(r, 1, 2.4))} fill="var(--g-sun)"
+      style={{ "--md": `${f1(between(r, 11, 19))}s`, "--ml": `${f1(-r() * 19)}s` } as Css} />
+  ));
   const front = (
     <>
-      <rect y="560" width="1200" height="100" fill={`url(#${uid}foot)`} />
-      {clumps}
+      {motes}
+      {foreground()}
       {drift("d1", 330, 52, -14, 1)}
       {drift("d2", 250, 71, -46, 0.8)}
     </>
   );
-  return { back, front };
+  const stars = Array.from({ length: 70 }, (_, i) => (
+    <circle key={`st${i}`} className={i % 4 ? undefined : "glow"} cx={f1(r() * 1200)} cy={f1(r() * 300)} r={f1(between(r, 0.8, 2.1))} fill="#fff8e0" />
+  ));
+  return { sky, stars, back, front };
 }
 
 /* ───────────── component ───────────── */
@@ -694,6 +695,7 @@ export function GardenArt({ garden, edit }: { garden: G; edit?: YardEdit }) {
   const { state } = useApp();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const scene = useMemo(() => buildScene(uid), [uid]);
+  const sky = useSky();
   const ref = useRef<SVGSVGElement>(null);
   const ghost = useRef<SVGGElement>(null);
   const [active, setActive] = useState(true);
@@ -749,10 +751,18 @@ export function GardenArt({ garden, edit }: { garden: G; edit?: YardEdit }) {
   const empty = garden.yard.length === 0;
   return (
     <svg ref={ref} viewBox="0 0 1200 640" preserveAspectRatio="xMidYMax slice" role={edit ? "group" : "img"} data-active={active}
-      className="garden-svg h-full w-full" style={edit && armed ? { cursor: "crosshair" } : undefined}
+      className="garden-svg h-full w-full" data-time={sky.label} style={{ ...sky.style, ...(edit && armed ? { cursor: "crosshair" } : null) }}
       onClick={edit ? onClick : undefined} onPointerMove={edit ? onMove : undefined}
       onPointerLeave={() => { if (ghost.current) ghost.current.style.display = "none"; }}
       aria-label={empty ? "A quiet backyard with a fence and an empty lawn, ready for your first plant." : "Your backyard, growing as you complete tasks."}>
+      {scene.sky}
+      <g opacity={sky.stars}>{scene.stars}</g>
+      <g transform={`translate(${sky.x} ${sky.y})`}>
+        <ellipse className="glow" rx={sky.day ? 340 : 170} ry={sky.day ? 250 : 130} fill={`url(#${uid}glow)`} />
+        {sky.day
+          ? <circle r="36" fill="#f6c96b" opacity=".75" />
+          : <path d="M8 -30A31 31 0 1 0 30 14A25 25 0 0 1 8 -30Z" fill="#f4f1dc" />}
+      </g>
       {scene.back}
       {items.map((it) => {
         const prev = fresh[it.id];
@@ -779,6 +789,13 @@ export function GardenArt({ garden, edit }: { garden: G; edit?: YardEdit }) {
       {edit?.placing && <g ref={ghost} style={{ display: "none", pointerEvents: "none" }} opacity=".65"><ItemArt kind={edit.placing} growth={DEF[edit.placing].max} seed={3} x={600} /></g>}
       {edit?.moving && sel && <g ref={ghost} style={{ display: "none", pointerEvents: "none" }} opacity=".65"><ItemArt kind={sel.kind} growth={sel.growth} seed={hashId(sel.id)} x={600} /></g>}
       {scene.front}
+      {/* dusk and night settle over the whole yard */}
+      {lights(uid, sky.night)}
+      <g opacity={sky.stars} style={{ pointerEvents: "none" }}>
+        {[[300, 520], [455, 575], [610, 500], [760, 560], [905, 515], [210, 590], [680, 605]].map(([x, y], i) => (
+          <circle key={i} className="mote" cx={x} cy={y} r="2.8" fill="#f9f0a0" style={{ "--md": `${9 + i}s`, "--ml": `${-i * 2.3}s` } as Css} />
+        ))}
+      </g>
     </svg>
   );
 }

@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useApp } from "@/lib/store";
 import { Button, EmptyState, Overlay, cx } from "@/components/ui";
 import { Icon } from "@/components/ui/Icon";
-import { TaskComposer } from "@/components/tasks/TaskComposer";
 import { aiOrder, projectsOf, taskStatus } from "@/lib/planner";
 import type { Task } from "@/types";
 import { TaskRow } from "@/components/tasks/TaskRow";
@@ -13,7 +12,7 @@ import type { Priority } from "@/types";
 
 function TaskList({ list, empty, openDump }: { list: Task[]; empty: string; openDump: () => void }) {
   return list.length ? <ul className="flex flex-col divide-y divide-line rounded-[16px] border border-line bg-surface p-1">{list.map((t) => <TaskRow key={t.id} task={t} expandable />)}</ul>
-    : <EmptyState title="Nothing here" body={empty} action={<Button onClick={() => openDump()}>Open Brain Dump</Button>} />;
+    : <EmptyState title="Nothing here" body={empty} action={<Button className="shrink-0 whitespace-nowrap" onClick={() => openDump()}>Open Brain Dump</Button>} />;
 }
 
 const TABS = ["Tasks", "Completed"] as const;
@@ -50,6 +49,8 @@ export default function Work() {
     dragId, overId, start: (id: string) => setDragId(id), over: (id: string) => { setOverId(id); setOverCol(null); },
     drop: (id: string) => { if (dragId && dragId !== id) { const t = state.tasks.find((x) => x.id === id); dispatch({ type: "moveTask", id: dragId, beforeId: id, priority: layout === "board" ? t?.priority : undefined }); } clear(); },
     end: clear,
+    col: (p: Priority) => { setOverCol(p); setOverId(null); },
+    dropCol: (p: Priority) => dropInColumn(p),
   };
   const dropInColumn = (p: Priority) => { if (dragId) dispatch({ type: "moveTask", id: dragId, beforeId: null, priority: p }); clear(); };
   const shift = (list: Task[], i: number, dir: -1 | 1) => {
@@ -67,11 +68,10 @@ export default function Work() {
   return (
     <div className="flex flex-col gap-8">
       <header className="flex items-end justify-between gap-4">
-        <div><p className="eyebrow">Everything on your list</p><h1 className="display mt-2 text-5xl">My Tasks</h1></div>
-        <Button variant="brand" onClick={() => openDump()}><Icon name="plus" size={18} />Brain Dump</Button>
+        <div><p className="eyebrow">Everything on your list</p><h1 className="display mt-2 text-4xl sm:text-5xl">My Tasks</h1></div>
+        <Button variant="brand" className="shrink-0 whitespace-nowrap" onClick={() => openDump()}><Icon name="plus" size={18} />Brain Dump</Button>
       </header>
 
-      <TaskComposer id="work-composer" />
 
       <div className="flex flex-wrap items-center gap-3">
         <div role="tablist" aria-label="Views" className="flex rounded-[12px] bg-sunk p-1">
@@ -134,7 +134,7 @@ export default function Work() {
               {PRIORITIES.map((p) => {
                 const col = open.filter((t) => t.priority === p);
                 return (
-                  <section key={p} aria-label={`${PRIORITY_LABEL[p]} priority`} onDragOver={(e) => { if (canDrag && dragId) { e.preventDefault(); setOverCol(p); } }} onDrop={() => canDrag && dropInColumn(p)}
+                  <section key={p} data-col={p} aria-label={`${PRIORITY_LABEL[p]} priority`} onDragOver={(e) => { if (canDrag && dragId) { e.preventDefault(); setOverCol(p); } }} onDrop={() => canDrag && dropInColumn(p)}
                     className={cx("flex min-h-[160px] flex-col gap-3 rounded-[16px] bg-sunk/70 p-3 transition-shadow", overCol === p && "ring-2 ring-action")}>
                     <h2 className="px-1 text-sm font-bold">{PRIORITY_LABEL[p]} <span className="font-medium text-muted">· {col.length}</span></h2>
                     <ul className="flex flex-col gap-3">

@@ -48,7 +48,7 @@ export function ProjectLabel({ name }: { name: string }) {
   return <span className="inline-flex items-center gap-1.5 text-sm text-muted"><span className="size-1.5 rounded-full bg-action" aria-hidden />{name}</span>;
 }
 const PRIO_TONE: Record<Priority, string> = { high: "bg-warm-soft", medium: "bg-action-soft", low: "bg-sunk" };
-const PRIO_DOT: Record<Priority, string> = { high: "bg-[#df947a]", medium: "bg-action", low: "bg-muted/60" };
+const PRIO_DOT: Record<Priority, string> = { high: "bg-[#c05c35]", medium: "bg-action", low: "bg-muted/60" };
 export function PriorityMark({ level }: { level: Priority }) {
   return <span className={cx("inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-bold text-ink", PRIO_TONE[level])}><span className={cx("size-1.5 rounded-full", PRIO_DOT[level])} aria-hidden />{PRIORITY_LABEL[level]}</span>;
 }
@@ -95,7 +95,7 @@ export function ErrorState({ title, body, onRetry }: { title: string; body: stri
 
 /** Signature ASAP motif: layered flowing landscape forms. Used sparingly. */
 export function Motif({ className, tone = "light" }: { className?: string; tone?: "light" | "deep" }) {
-  const a = tone === "deep" ? "#4f805b" : "var(--sage)";
+  const a = tone === "deep" ? "#c05c35" : "var(--sage)";
   const b = tone === "deep" ? "#344f3b" : "var(--ai)";
   const c = tone === "deep" ? "#f2c6ad" : "var(--warm)";
   return (
@@ -107,21 +107,22 @@ export function Motif({ className, tone = "light" }: { className?: string; tone?
   );
 }
 
-export function Mark({ size = 28, tone = "light" }: { size?: number; tone?: "light" | "dark" | "ai" }) {
-  const path = tone === "dark" ? "#dce8d9" : "#252044";
+/** The ASAP mark: three bars stepping up and to the right. */
+export function Mark({ size = 28 }: { size?: number; tone?: "light" | "dark" | "ai" }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M5 25C5 13 13 4 28 3c0 14-8 24-20 24z" fill={tone === "ai" ? "#4F805B" : tone === "dark" ? "#6FA77C" : "#4F805B"} />
-      <path d="M7 26c5-6 10-11 16-16" stroke={path} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+      <rect x="9.5" y="4" width="21" height="6.6" rx="3.3" fill="#c05c35" />
+      <rect x="5.5" y="12.7" width="21" height="6.6" rx="3.3" fill="#eda24e" />
+      <rect x="1.5" y="21.4" width="21" height="6.6" rx="3.3" fill="#a1b076" />
     </svg>
   );
 }
 
 export function Logo({ light = false }: { light?: boolean }) {
   return (
-    <span className="flex items-center gap-2.5" aria-label="ASAP">
-      <Mark size={30} tone={light ? "dark" : "light"} />
-      <span className="text-lg font-extrabold tracking-tight">ASAP</span>
+    <span className="flex items-center gap-2" role="img" aria-label="ASAP">
+      <Mark size={32} />
+      <span className={cx("text-xl font-medium tracking-[0.06em]", light ? "text-white" : "text-[#536036] [[data-theme=dark]_&]:text-[#f7eddb]")}>ASAP</span>
     </span>
   );
 }
@@ -151,7 +152,7 @@ export function Overlay({ open, onClose, title, variant = "modal", children }: {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 fade-enter" role="presentation">
-      <div className="absolute inset-0 bg-[#252044]/50" onClick={onClose} />
+      <div className="absolute inset-0 bg-[#2e3320]/50" onClick={onClose} />
       <div ref={ref} role="dialog" aria-modal="true" aria-label={title}
         className={cx("absolute bg-surface shadow-[var(--shadow-3)] flex flex-col",
           variant === "modal"

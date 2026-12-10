@@ -35,7 +35,7 @@ export default function Home() {
     <div className="flex flex-col gap-10">
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Mark size={28} />
+          <span className="hidden md:block"><Mark size={28} /></span>
           <div>
             <p className="text-[15px] font-bold leading-tight">Home</p>
             <p className="text-sm text-muted">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>

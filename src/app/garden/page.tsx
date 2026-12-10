@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/lib/store";
 import { newId } from "@/lib/planner";
 import { Button, cx } from "@/components/ui";
+import { LocalTime } from "@/components/ui/LocalTime";
 import { GardenArt, ItemPreview, freeSpot } from "@/components/garden/Garden";
 import { CATALOG, DEF, isLiving, stageWord, wallet } from "@/lib/yard";
 import type { YardKind } from "@/types";
@@ -51,6 +52,7 @@ export default function GardenPage() {
             <div className="aspect-[4/3] w-full sm:aspect-[1200/640]">
               <GardenArt garden={g} edit={{ placing, selectedId, moving, onPoint, onSelect: (id) => { setSelectedId(id); setMoving(false); } }} />
             </div>
+            <LocalTime className="tnum pointer-events-none absolute right-3 top-3 rounded-full bg-surface/90 px-3 py-1.5 text-sm font-bold shadow-[var(--shadow-1)] backdrop-blur" />
             <div className="pointer-events-none absolute left-3 top-3 rounded-full bg-surface/90 px-3 py-1.5 text-sm font-bold shadow-[var(--shadow-1)] backdrop-blur"><span className="tnum">{seeds}</span> seed{seeds === 1 ? "" : "s"} to spend</div>
           </div>
 

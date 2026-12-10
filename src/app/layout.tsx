@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   title: "ASAP — Know what matters. Know where to start.",
   description: "An AI-assisted personal productivity system that turns intention into progress.",
 };
-export const viewport: Viewport = { themeColor: "#252044" };
+export const viewport: Viewport = { themeColor: "#536036", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

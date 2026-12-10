@@ -15,7 +15,7 @@ export default function AskPage() {
     <div className="flex min-h-[calc(100dvh-14rem)] flex-col gap-6">
       <header>
         <p className="eyebrow">Your companion</p>
-        <h1 className="display mt-2 text-5xl">AI Coach</h1>
+        <h1 className="display mt-2 text-4xl sm:text-5xl">AI Coach</h1>
         <p className="mt-2 max-w-xl text-lg text-muted">It reads your real tasks. Anything that changes your plan is shown to you first.</p>
       </header>
       <div className="flex-1">
