@@ -1,7 +1,7 @@
 /**
  * AI boundary. The app works without a model: every surface falls back to the
- * built-in rules and says so. To connect a model, set ANTHROPIC_API_KEY on the
- * server and NEXT_PUBLIC_AI_ENABLED=true; requests go through /api/ai so the key
+ * built-in rules and says so. To connect a model, set GEMINI_API_KEY (or
+ * ANTHROPIC_API_KEY) on the server and NEXT_PUBLIC_AI_ENABLED=true; requests go through /api/ai so the key
  * never reaches the browser.
  */
 export const aiConfigured = () => process.env.NEXT_PUBLIC_AI_ENABLED === "true";

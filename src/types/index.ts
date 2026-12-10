@@ -3,6 +3,7 @@ export type Step = {
   id: string; text: string; minutes: number; done: boolean;
   doneWhen?: string;   // what finished looks like
   why?: string;        // why this step comes here
+  substeps?: string[]; // smaller actions, added when the user asks how
   confidence?: Confidence; // how sure the estimate is
   day?: string;        // ISO date when the user spreads the plan across the week
 };

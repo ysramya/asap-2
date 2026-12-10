@@ -97,6 +97,28 @@ export function startAssistSteps(title: string): Pick<Step, "text" | "minutes">[
 }
 
 type Raw = Pick<Step, "text" | "minutes"> & { doneWhen?: string; why?: string };
+
+/** Built-in "how" for a single step, used when no model is connected. */
+const HOW: [RegExp, string[]][] = [
+  [/what finished looks like|what the audience/i, ["Write who it is for in a few words", "Finish this sentence: “When I’m done, I will have…”", "List up to three things it must include", "Note when it has to be ready"]],
+  [/gather/i, ["List the files, links and details you need", "Open each one, or put them all in one folder", "Write down anything missing and who has it", "Close everything else"]],
+  [/main piece/i, ["Set a timer for the time shown", "Write rough headings first", "Fill in each heading with short notes", "Skip anything you get stuck on and come back to it"]],
+  [/review once|wrap up/i, ["Read it from start to finish without stopping", "Mark only what is wrong or confusing", "Fix those marks", "Save it or send it, then stop"]],
+  [/one sentence the audience/i, ["Write the problem you solve, in plain words", "Write who has that problem", "Write what you do about it", "Join them into one sentence and say it aloud"]],
+  [/outline/i, ["Open a blank deck", "Make one slide each for problem, solution, proof and ask", "Give every slide a title that states its point"]],
+  [/rough slides/i, ["Add up to three short points to each slide", "Drop in one picture or number where it helps", "Leave design for later"]],
+  [/rehearse/i, ["Start a timer and present aloud, standing up", "Note where you stumble or run long", "Cut or simplify those parts", "Run it once more"]],
+  [/pack|travel/i, ["Save the deck to your laptop and a backup drive or cloud", "Check the venue address, start time and travel time", "Pack your laptop, charger and display adapter"]],
+];
+
+export function howTo(step: string, task: string): string[] {
+  return HOW.find(([re]) => re.test(step))?.[1] ?? [
+    `Open what you need to “${step.toLowerCase()}”`,
+    "Write the very first action, small enough to take two minutes",
+    "Do only that, then pick the next one",
+    `Check it against your goal: ${task}`,
+  ];
+}
 export function suggestSteps(title: string): Raw[] {
   const t = title.toLowerCase();
   if (/status update|update for|standup|stand-up/.test(t))
@@ -105,6 +127,14 @@ export function suggestSteps(title: string): Raw[] {
       { text: "Note who needs to hear each item and what they need from it", minutes: 5, doneWhen: "Every item has a name or team next to it.", why: "It tells you what to keep and what to cut." },
       { text: "Draft the update using three to five bullet points", minutes: 10, doneWhen: "Three to five bullets, each one sentence.", why: "Short updates get read." },
       { text: "Cut any bullet that lacks a clear next step or purpose", minutes: 5, doneWhen: "Every remaining bullet says what happens next or why it matters.", why: "A last pass removes noise before you send." },
+    ];
+  if (/pitch|presentation|slides|deck/.test(t))
+    return [
+      { text: "Write the one sentence the audience should remember", minutes: 5, doneWhen: "One sentence you can say without reading it.", why: "Every slide should support it." },
+      { text: "Outline four slides: problem, solution, proof, ask", minutes: 10, doneWhen: "Four slides with titles.", why: "A simple order is easy to follow and to present." },
+      { text: "Fill in rough slides", minutes: 20, doneWhen: "Each slide has its main point on it.", why: "A rough deck today beats a perfect one too late." },
+      { text: "Rehearse aloud twice with a timer", minutes: 15, doneWhen: "You finish inside your time slot.", why: "Saying it aloud shows what to cut." },
+      { text: "Save a backup and pack what you need to travel", minutes: 10, doneWhen: "The deck is saved in two places and your bag is ready.", why: "It removes surprises on the day." },
     ];
   if (/portfolio/.test(t))
     return [

@@ -1,4 +1,5 @@
 "use client";
+import { StepHow } from "@/components/tasks/StepHow";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -102,7 +103,7 @@ function Guide() {
                           <label className="sr-only" htmlFor={`rw-${s.id}`}>Reword step</label>
                           <input id={`rw-${s.id}`} autoFocus value={text} onChange={(e) => setText(e.target.value)} className="h-10 min-w-[200px] flex-1 rounded-[8px] border border-line bg-bg px-2" />
                           {canSpeak && <Button size="sm" onClick={speak} aria-pressed={listening}>{listening ? "Listening…" : "Speak"}</Button>}
-                          <Button size="sm" variant="primary" onClick={() => { const v = text.trim(); if (v) setSteps(steps.map((x) => (x.id === s.id ? { ...x, text: v } : x))); setEditing(null); }}>Save</Button>
+                          <Button size="sm" variant="primary" onClick={() => { const v = text.trim(); if (v) setSteps(steps.map((x) => (x.id === s.id ? { ...x, text: v, substeps: undefined } : x))); setEditing(null); }}>Save</Button>
                           <Button size="sm" onClick={() => setEditing(null)}>Cancel</Button>
                         </div>
                       ) : (
@@ -114,6 +115,7 @@ function Guide() {
                         <>
                           {s.why && <p className="mt-2 text-[15px] text-muted">{s.why}</p>}
                           {s.doneWhen && <p className="mt-1 text-[15px]"><span className="font-semibold">Done when:</span> {s.doneWhen}</p>}
+                          <StepHow step={s} task={task.title} onChange={(substeps) => setSteps(steps.map((x) => (x.id === s.id ? { ...x, substeps } : x)))} />
                           <p className="tnum mt-2 text-sm text-muted">About {s.minutes} min · {s.confidence ?? "Medium"} confidence in this estimate</p>
                           <div className="mt-3 flex flex-wrap gap-2">
                             {i === current && <Button size="sm" variant="primary" onClick={() => { dispatch({ type: "active", id: task.id }); router.push("/focus"); }}><Icon name="play" size={14} />Start this step</Button>}
