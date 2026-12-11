@@ -132,11 +132,14 @@ export function Overlay({ open, onClose, title, variant = "modal", children }: {
   open: boolean; onClose: () => void; title: string; variant?: "modal" | "drawer"; children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Kept in a ref so typing (which re-renders the caller) doesn't move the cursor.
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") close.current();
       if (e.key === "Tab" && ref.current) {
         const f = ref.current.querySelectorAll<HTMLElement>("button,[href],input,textarea,select,[tabindex]:not([tabindex='-1'])");
         if (!f.length) return;
@@ -146,9 +149,9 @@ export function Overlay({ open, onClose, title, variant = "modal", children }: {
       }
     };
     document.addEventListener("keydown", onKey);
-    ref.current?.querySelector<HTMLElement>("textarea,input,button")?.focus();
+    (ref.current?.querySelector<HTMLElement>("textarea,input") ?? ref.current?.querySelector<HTMLElement>("button"))?.focus();
     return () => { document.removeEventListener("keydown", onKey); prev?.focus(); };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 fade-enter" role="presentation">

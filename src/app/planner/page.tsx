@@ -5,7 +5,7 @@ import { useApp } from "@/lib/store";
 import { aiConfigured, callAI } from "@/lib/ai";
 import { daysUntil, fromISO, localISO, useToday } from "@/lib/date";
 import { estimateMinutes, guessProject, newId, suggestPriority } from "@/lib/planner";
-import { Checkbox, cx } from "@/components/ui";
+import { Checkbox, Overlay, cx } from "@/components/ui";
 import { ListenButton, MicButton } from "@/components/ui/Voice";
 import { whenText } from "@/components/tasks/DueReminder";
 import type { Task } from "@/types";
@@ -55,13 +55,14 @@ function Rundown({ open, today }: { open: Task[]; today: string }) {
   );
 }
 
-/** A month calendar of due dates. Tap a day to see it or add to it. */
+/** A month calendar of due dates. Tap a day to see it and add to it. */
 export default function Calendar() {
   const { state, dispatch, toast } = useApp();
   const today = useToday();
   const [picked, setPicked] = useState<string | null>(null);
   const [offset, setOffset] = useState(0);
   const [title, setTitle] = useState("");
+  const [adding, setAdding] = useState(false); // the box that opens when a date is tapped
   const day = picked ?? today;
 
   const base = fromISO(today);
@@ -108,7 +109,7 @@ export default function Calendar() {
             const waiting = tasks.filter((t) => !t.done);
             const inMonth = d.getMonth() === first.getMonth();
             return (
-              <button key={iso} onClick={() => setPicked(iso)} aria-pressed={day === iso} aria-current={iso === today ? "date" : undefined}
+              <button key={iso} onClick={() => { setPicked(iso); setAdding(true); }} aria-pressed={day === iso} aria-current={iso === today ? "date" : undefined}
                 aria-label={`${d.toLocaleDateString(undefined, { month: "long", day: "numeric" })}, ${tasks.length} task${tasks.length === 1 ? "" : "s"}`}
                 className={cx("flex min-h-14 min-w-0 flex-col items-center gap-1 rounded-[12px] border-2 p-1 sm:min-h-20", day === iso ? "border-action bg-action-soft" : "border-transparent hover:bg-sunk", !inMonth && "opacity-35")}>
                 <span className={cx("tnum grid size-7 place-items-center rounded-full text-sm font-bold", iso === today && "bg-action text-action-ink")}>{d.getDate()}</span>
@@ -120,26 +121,33 @@ export default function Calendar() {
         </div>
       </section>
 
-      <section aria-label="Selected day" className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-4">
-        <h2 className="text-xl font-bold">{day === today ? "Today" : fromISO(day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h2>
-        {on(day).length ? (
-          <ul className="flex flex-col gap-2">
-            {on(day).map((t) => (
-              <li key={t.id} className="flex items-center gap-2 rounded-[12px] border border-line px-2">
-                <Checkbox checked={t.done} label={`Mark “${t.title}” done`} onChange={() => dispatch({ type: "toggle", id: t.id })} />
-                <Link href={`/task?id=${t.id}`} className={cx("flex min-h-12 flex-1 items-center font-bold", t.done && "text-muted line-through")}>{t.title}</Link>
-                {!t.done && t.priority === "high" && <span className="rounded-full bg-action px-2 py-0.5 text-xs font-bold text-action-ink">High</span>}
-              </li>
-            ))}
-          </ul>
-        ) : <p className="text-muted">Nothing due this day.</p>}
-        <form onSubmit={(e) => { e.preventDefault(); add(); }} className="flex gap-2">
-          <label htmlFor="cal-add" className="sr-only">New task due this day</label>
-          <input id="cal-add" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a task due this day…" className="h-12 min-w-0 flex-1 rounded-full border-2 border-line bg-bg px-4" />
-          <button type="submit" disabled={!title.trim()} className="h-12 rounded-full bg-action px-5 font-bold text-action-ink disabled:opacity-40">Add</button>
-        </form>
-        <MicButton onText={setTitle} />
-      </section>
+      <button onClick={() => { setPicked(today); setAdding(true); }} className="min-h-12 rounded-full bg-action text-base font-bold text-action-ink">＋ Add a task</button>
+
+      <Overlay open={adding} onClose={() => { setAdding(false); setTitle(""); }} title="Tasks for this day">
+        <div className="flex max-h-[80dvh] flex-col gap-3 overflow-y-auto p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl font-bold">{day === today ? "Today" : fromISO(day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h2>
+            <button onClick={() => { setAdding(false); setTitle(""); }} className="min-h-11 rounded-full border-2 border-line px-4 text-sm font-bold">Close</button>
+          </div>
+          <form onSubmit={(e) => { e.preventDefault(); add(); }} className="flex gap-2">
+            <label htmlFor="cal-add" className="sr-only">New task due this day</label>
+            <input id="cal-add" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What’s due?" className="h-12 min-w-0 flex-1 rounded-full border-2 border-line bg-bg px-4" />
+            <button type="submit" disabled={!title.trim()} className="h-12 rounded-full bg-action px-5 font-bold text-action-ink disabled:opacity-40">Add</button>
+          </form>
+          <MicButton onText={setTitle} />
+          {on(day).length ? (
+            <ul className="flex flex-col gap-2">
+              {on(day).map((t) => (
+                <li key={t.id} className="flex items-center gap-2 rounded-[12px] border border-line px-2">
+                  <Checkbox checked={t.done} label={`Mark “${t.title}” done`} onChange={() => dispatch({ type: "toggle", id: t.id })} />
+                  <Link href={`/task?id=${t.id}`} className={cx("flex min-h-12 flex-1 items-center font-bold", t.done && "text-muted line-through")}>{t.title}</Link>
+                  {!t.done && t.priority === "high" && <span className="rounded-full bg-action px-2 py-0.5 text-xs font-bold text-action-ink">High</span>}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-muted">Nothing due this day yet.</p>}
+        </div>
+      </Overlay>
 
       {undated.length > 0 && (
         <details className="rounded-[20px] border border-line bg-surface p-4">
