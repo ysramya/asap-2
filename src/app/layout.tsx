@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/lib/store";
+import { AccountGate } from "@/components/account/Account";
 import { AppShell } from "@/components/navigation/AppShell";
 
 const sans = Manrope({ variable: "--font-manrope", subsets: ["latin"], display: "swap", fallback: ["system-ui", "Segoe UI", "Helvetica Neue", "Arial", "sans-serif"] });
@@ -20,7 +21,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         <Providers>
-          <AppShell>{children}</AppShell>
+          <AccountGate>
+            <AppShell>{children}</AppShell>
+          </AccountGate>
         </Providers>
       </body>
     </html>
