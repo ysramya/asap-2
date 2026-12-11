@@ -156,13 +156,16 @@ function Guide() {
                           {s.why && <p className="mt-2 text-[15px] text-muted">{s.why}</p>}
                           {s.doneWhen && <p className="mt-1 text-[15px]"><span className="font-semibold">Done when:</span> {s.doneWhen}</p>}
                           <StepHow step={s} task={task.title} onChange={(substeps) => setSteps(steps.map((x) => (x.id === s.id ? { ...x, substeps } : x)))} />
-                          {i === current && (
-                            <button onClick={() => { dispatch({ type: "active", id: task.id }); router.push("/focus"); }} className="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-action text-lg font-bold text-action-ink"><Icon name="play" size={18} />Start this step</button>
-                          )}
-                          <button onClick={() => dispatch({ type: "toggleStep", id: task.id, stepId: s.id })} className="mt-2 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#4f6b2f] text-lg font-bold text-white hover:brightness-110"><Icon name="check" size={22} />I did it</button>
-                          <div className="mt-3 flex flex-wrap items-center gap-2">
-                            <ListenButton text={s.text} />
-                            <Link href={coachLink(s)} className="inline-flex h-11 items-center rounded-full border-2 border-line px-4 text-sm font-bold">💡 Show me how</Link>
+                          {/* On a phone the buttons span the whole card, not just the column beside the step number. */}
+                          <div className={cx("mt-3 flex flex-col gap-2 -ml-[52px] sm:ml-0", steps.filter((x) => !x.done).length > 1 && "-mr-[56px] sm:mr-0")}>
+                            {i === current && (
+                              <button onClick={() => { dispatch({ type: "active", id: task.id }); router.push("/focus"); }} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-action text-base font-bold text-action-ink"><Icon name="play" size={18} />Start this step</button>
+                            )}
+                            <button onClick={() => dispatch({ type: "toggleStep", id: task.id, stepId: s.id })} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#4f6b2f] text-base font-bold text-white hover:brightness-110"><Icon name="check" size={20} />I did it</button>
+                            <div className="grid grid-cols-2 gap-2">
+                              <ListenButton text={s.text} className="h-12 w-full whitespace-nowrap !px-2" />
+                              <Link href={coachLink(s)} className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full border-2 border-line bg-surface px-2 text-[15px] font-bold hover:bg-sunk">💡 Show me how</Link>
+                            </div>
                           </div>
                         </>
                       )}
