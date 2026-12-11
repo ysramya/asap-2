@@ -81,7 +81,7 @@ async function claude(key: string, p: Ask): Promise<string | null> {
 }
 
 export async function POST(req: Request) {
-  const geminiKey = process.env.GEMINI_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY || process.env.Gemini_API_Key_ASAP;
   const claudeKey = process.env.ANTHROPIC_API_KEY;
   if (!geminiKey && !claudeKey) return Response.json({ error: "not-configured" }, { status: 501 });
 
