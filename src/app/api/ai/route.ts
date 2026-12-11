@@ -52,6 +52,8 @@ type Source = { title: string; url: string };
 async function gemini(key: string, model: string, p: Ask): Promise<{ text: string; sources: Source[] } | null> {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
+    // A busy model can hang for a minute; give up and let the next one answer.
+    signal: AbortSignal.timeout(20_000),
     headers: { "x-goog-api-key": key, "content-type": "application/json" },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM }] },
@@ -60,7 +62,8 @@ async function gemini(key: string, model: string, p: Ask): Promise<{ text: strin
       // The model's thinking counts against this limit, so leave generous room.
       generationConfig: { maxOutputTokens: p.max + 6000, ...(p.json && !p.search && { responseMimeType: "application/json" }) },
     }),
-  });
+  }).catch((e: unknown) => { console.error("gemini", model, String(e)); return null; });
+  if (!r) return null;
   if (!r.ok) { console.error("gemini", model, r.status, (await r.text()).slice(0, 500)); return null; }
   const data = (await r.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[] } }[] };
   const c = data.candidates?.[0];
