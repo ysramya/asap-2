@@ -1,12 +1,10 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useRole } from "@/lib/role";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/lib/store";
 import { callAI } from "@/lib/ai";
 import { practiceReply, type PlanStep, type Turn } from "@/lib/planchat";
 import { estimateMinutes, guessProject, newId, suggestPriority } from "@/lib/planner";
-import { Button, cx } from "@/components/ui";
 import { ListenButton, MicButton, hush, speak } from "@/components/ui/Voice";
 import type { Confidence } from "@/types";
 
@@ -16,15 +14,13 @@ type Saved = { chat: Turn[] };
 const level = (n: number): Confidence => (n >= 75 ? "High" : n >= 50 ? "Medium" : "Low");
 
 /** Say or type one thing. The AI asks what it needs to know, then lays out the steps. */
-export function PlanChat() {
-  const { dispatch, toast, openDump } = useApp();
+export function PlanChat({ onTalking, onSaved }: { onTalking: (yes: boolean) => void; onSaved: (id: string) => void }) {
+  const { dispatch } = useApp();
   const [{ chat }, setData] = useState<Saved>({ chat: [] });
   const [text, setText] = useState("");
   const [thinking, setThinking] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  const router = useRouter();
   const { role } = useRole();
-  const examples = role?.examples ?? ["I have an interview to prepare for", "I need to write an email", "I have a presentation"];
   const run = useRef(0); // ignores a reply that arrives after "Start over"
 
   const save = (next: Saved) => {
@@ -43,6 +39,8 @@ export function PlanChat() {
   useEffect(() => {
     if (chat.length > 1 || thinking) end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [chat.length, thinking]);
+
+  useEffect(() => { onTalking(chat.length > 0); }, [chat.length, onTalking]);
 
   const send = async (said: string, byVoice = false) => {
     const v = said.trim();
@@ -90,8 +88,8 @@ export function PlanChat() {
       basis: { by: turn.practice ? "rules" : "model", note: "These are AI suggested steps. They can be wrong." },
     }] });
     save({ chat: [] });
-    toast("Saved. Start with the first step.");
-    router.push(`/task?id=${id}`);
+    dispatch({ type: "active", id });
+    onSaved(id);
   };
 
   const lastPlan = chat.reduce((found, t, i) => (t.steps ? i : found), -1);
@@ -99,24 +97,14 @@ export function PlanChat() {
   const reply = [...chat].reverse().find((t) => !t.me);
   const heard = reply
     ? `${reply.text} ${reply.steps?.map((s, n) => `Step ${n + 1}. ${s.text}`).join(". ") ?? reply.options?.join(", or ") ?? ""}`
-    : `What do you need to get done? You can say, for example: ${examples.join(", or ")}.`;
+    : "";
 
   return (
-    <div className="flex flex-col gap-4 rounded-[24px] border border-line bg-surface p-4 shadow-[var(--shadow-1)] sm:p-6">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-3 text-xl font-bold sm:text-2xl">
-          <span aria-hidden className="grid size-12 place-items-center rounded-full bg-ai-soft text-2xl">🤖</span>
-          What do you need to get done?
-        </h2>
-        {started && <Button size="sm" variant="ghost" onClick={startOver}>Start over</Button>}
-      </div>
-
-      {!started && (
-        <div className="flex flex-wrap gap-2">
-          {examples.map((s) => (
-            <button key={s} type="button" onClick={() => void send(s)} className="min-h-11 rounded-full border-2 border-line px-4 text-[15px] font-semibold hover:bg-sunk">{s}</button>
-          ))}
-        </div>
+    <section aria-label="Talk to ASAP" className={started ? "flex flex-col gap-4" : "flex flex-col gap-3 rounded-[24px] bg-action-soft p-5"}>
+      {started ? (
+        <button type="button" onClick={startOver} className="min-h-11 self-start font-semibold text-muted underline">← Start over</button>
+      ) : (
+        <h2 className="display text-center text-2xl leading-tight">Need help planning something?</h2>
       )}
 
       {started && (
@@ -131,7 +119,7 @@ export function PlanChat() {
               {t.steps && (
                 <div className="mt-1 flex w-full flex-col gap-3">
                   <p className="rounded-[14px] border-2 border-warm bg-warm-soft px-4 py-3 text-[15px] font-semibold">
-                    ⚠️ These are AI suggested steps. They can be wrong. Move them up or down to whatever feels best for you.
+                    ⚠️ AI suggested steps. They can be wrong.
                   </p>
                   {t.practice && <p className="text-sm text-muted">The AI isn’t connected right now, so these are built-in steps.</p>}
                   <ol className="flex flex-col gap-2">
@@ -141,18 +129,11 @@ export function PlanChat() {
                         <div className="min-w-0 flex-1">
                           <p className="text-[17px] font-bold leading-snug">{s.text}</p>
                           <p className="tnum mt-1 text-sm text-muted">⏱️ {s.minutes} min</p>
-                          <div className="mt-2 flex items-center gap-2">
-                            <span className="h-2.5 w-14 shrink-0 overflow-hidden sm:w-24 rounded-full bg-sunk" aria-hidden>
-                              <span className={cx("block h-full rounded-full", s.confidence >= 75 ? "bg-ai" : s.confidence >= 50 ? "bg-warm" : "bg-action")} style={{ width: `${s.confidence}%` }} />
-                            </span>
-                            <span className="tnum whitespace-nowrap text-sm font-semibold">{s.confidence}% confident</span>
-                          </div>
-                          {s.why && (
-                            <details className="mt-1 text-sm">
-                              <summary className="min-h-8 cursor-pointer py-1 font-semibold underline">Why this step?</summary>
-                              <p className="text-muted">{s.why}</p>
-                            </details>
-                          )}
+                          <details className="mt-1 text-sm">
+                            <summary className="min-h-8 cursor-pointer py-1 font-semibold underline">Why this step?</summary>
+                            {s.why && <p className="text-muted">{s.why}</p>}
+                            <p className="tnum mt-1 font-semibold">{s.confidence}% confident</p>
+                          </details>
                         </div>
                         {i === lastPlan && (
                           <div className="flex shrink-0 flex-col gap-1">
@@ -168,8 +149,8 @@ export function PlanChat() {
                   )}
                   {i === lastPlan && (
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={() => addTask(t)} className="min-h-14 rounded-full bg-action px-7 text-lg font-bold text-action-ink">✅ Use these steps</button>
-                      <button type="button" disabled={thinking} onClick={() => void send("Research this and tell me how to prepare. Update the steps.")} className="min-h-14 rounded-full border-2 border-ai bg-ai-soft px-5 font-bold">🔎 Research it for me</button>
+                      <button type="button" onClick={() => addTask(t)} className="min-h-10 rounded-full bg-action px-5 text-sm font-bold text-action-ink">Start step 1</button>
+                      <button type="button" disabled={thinking} onClick={() => void send("Research this and tell me how to prepare. Update the steps.")} className="min-h-10 rounded-full border-2 border-ai bg-ai-soft px-4 text-sm font-bold">Research it more</button>
                     </div>
                   )}
                 </div>
@@ -177,7 +158,7 @@ export function PlanChat() {
 
               {i === chat.length - 1 && !t.steps && !!t.options?.length && (
                 <div className="flex flex-wrap gap-2">
-                  {t.options.map((o) => <button key={o} type="button" onClick={() => void send(o)} className="min-h-12 rounded-full border-2 border-action px-4 text-[15px] font-bold text-action hover:bg-action-soft">{o}</button>)}
+                  {t.options.map((o) => <button key={o} type="button" onClick={() => void send(o)} className="min-h-10 rounded-full border border-action px-3 text-sm font-bold text-action hover:bg-action-soft">{o}</button>)}
                 </div>
               )}
             </div>
@@ -194,12 +175,11 @@ export function PlanChat() {
 
       <form onSubmit={(e) => { e.preventDefault(); void send(text); }} className="flex gap-2">
         <label htmlFor="plan-chat-in" className="sr-only">{started ? "Your answer" : "What do you need to get done?"}</label>
-        <input id="plan-chat-in" value={text} onChange={(e) => setText(e.target.value)} placeholder={started ? "Type your answer, or ask me anything" : "Type it here…"}
-          className="h-14 min-w-0 flex-1 rounded-full border-2 border-line bg-bg px-5 text-[17px]" />
-        <button type="submit" disabled={!text.trim() || thinking} className="h-14 rounded-full bg-action px-6 text-base font-bold text-action-ink disabled:opacity-40">Send</button>
+        <input id="plan-chat-in" value={text} onChange={(e) => setText(e.target.value)} placeholder={started ? "Type your answer…" : "Ask away…"}
+          className="h-11 min-w-0 flex-1 rounded-full border border-line bg-surface px-4 text-base" />
+        <button type="submit" disabled={!text.trim() || thinking} className="h-11 rounded-full bg-action px-4 text-sm font-bold text-action-ink disabled:opacity-40">Send</button>
       </form>
-      <MicButton onText={setText} onDone={(t) => void send(t, true)} extra={<ListenButton className="min-h-14" text={heard} />} />
-      {!started && <button type="button" onClick={() => openDump()} className="min-h-11 self-center text-sm font-semibold text-muted underline">Got lots on your mind? Brain Dump</button>}
-    </div>
+      <MicButton onText={setText} onDone={(t) => void send(t, true)} extra={heard ? <ListenButton text={heard} /> : undefined} />
+    </section>
   );
 }

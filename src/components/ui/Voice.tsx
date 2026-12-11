@@ -30,9 +30,9 @@ export function ListenButton({ text, label = "Hear it", className }: { text: str
   const [on, setOn] = useState(false);
   useEffect(() => () => hush(), []);
   return (
-    <button type="button" aria-pressed={on} onClick={() => { if (on) { hush(); setOn(false); } else { setOn(true); speak(text, () => setOn(false)); } }}
-      className={cx("inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-2 border-line bg-surface px-4 text-[15px] font-bold hover:bg-sunk", className)}>
-      <span aria-hidden className="text-xl">{on ? "⏹️" : "🔊"}</span>{on ? "Stop" : label}
+    <button type="button" aria-pressed={on} aria-label={on ? "Stop" : label} title={on ? "Stop" : label} onClick={() => { if (on) { hush(); setOn(false); } else { setOn(true); speak(text, () => setOn(false)); } }}
+      className={cx("inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-line bg-surface px-3 hover:bg-sunk", className)}>
+      <span aria-hidden className="text-base">{on ? "⏹️" : "🔊"}</span>
     </button>
   );
 }
@@ -75,8 +75,8 @@ export function MicButton({ onText, onDone, className, extra }: { onText: (t: st
     <div className={cx("flex w-full flex-col items-center gap-2", className)}>
       <div className="flex flex-wrap items-center justify-center gap-2">
       <button type="button" aria-pressed={listening} onClick={toggle}
-        className={cx("inline-flex min-h-14 items-center gap-3 rounded-full border-[3px] border-action px-6 text-lg font-bold transition-transform active:scale-95", listening ? "bg-action text-action-ink" : "bg-surface text-action hover:bg-action-soft")}>
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        className={cx("inline-flex min-h-10 items-center gap-2 rounded-full border-2 border-action px-4 text-sm font-bold transition-transform active:scale-95", listening ? "bg-action text-action-ink" : "bg-surface text-action hover:bg-action-soft")}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor" />
           <path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8" />
         </svg>

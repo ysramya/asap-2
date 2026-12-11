@@ -167,12 +167,12 @@ export default function Focus() {
         {cur && <WeekPlan steps={task.steps} />}
 
         {task.steps.length > 0 && (
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <ol className="flex flex-1 flex-col gap-1 text-[#f2ead6]">
+          <div className="flex flex-col items-center gap-4">
+            <ol className="flex w-full flex-col gap-1 text-[#f2ead6]">
               {task.steps.map((s, i) => (
                 <li key={s.id} className={cx("flex items-center gap-3 py-1", s.done && "opacity-60", i === stepIdx && "font-bold text-white")}>
-                  <span className={cx("grid size-6 place-items-center rounded-full border text-xs", s.done ? "border-[#6fa77c] bg-[#6fa77c] text-[#0f1a12]" : "border-white/40")}>{s.done ? <Icon name="check" size={13} /> : i + 1}</span>
-                  <span className={s.done ? "line-through" : ""}>{s.text}</span><span className="tnum ml-auto text-sm">{s.minutes}m</span>
+                  <span className={cx("grid size-6 shrink-0 place-items-center rounded-full border text-xs", s.done ? "border-[#6fa77c] bg-[#6fa77c] text-[#0f1a12]" : "border-white/40")}>{s.done ? <Icon name="check" size={13} /> : i + 1}</span>
+                  <span className={cx("min-w-0 flex-1", s.done && "line-through")}>{s.text}</span><span className="tnum shrink-0 text-sm">{s.minutes}m</span>
                 </li>
               ))}
             </ol>
