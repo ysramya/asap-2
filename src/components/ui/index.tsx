@@ -118,11 +118,11 @@ export function Mark({ size = 28 }: { size?: number; tone?: "light" | "dark" | "
   );
 }
 
-export function Logo({ light = false }: { light?: boolean }) {
+export function Logo({ light = false, big = false }: { light?: boolean; big?: boolean }) {
   return (
     <span className="flex items-center gap-2" role="img" aria-label="ASAP">
-      <Mark size={32} />
-      <span className={cx("text-xl font-medium tracking-[0.06em]", light ? "text-white" : "text-[#536036] [[data-theme=dark]_&]:text-[#f7eddb]")}>ASAP</span>
+      <Mark size={big ? 48 : 32} />
+      <span className={cx(big ? "text-4xl font-semibold tracking-[0.06em]" : "text-xl font-medium tracking-[0.06em]", light ? "text-white" : "text-[#536036] [[data-theme=dark]_&]:text-[#f7eddb]")}>ASAP</span>
     </span>
   );
 }

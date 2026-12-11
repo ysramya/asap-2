@@ -46,9 +46,16 @@ export function SignIn({ reset, onReset }: { reset?: boolean; onReset?: () => vo
   };
 
   return (
-    <main id="main" className="mx-auto flex min-h-dvh w-full max-w-[380px] flex-col items-center justify-center gap-5 px-5 py-10 text-center">
-      <Logo />
-      <h1 className="display text-2xl">{TITLE[mode]}</h1>
+    <main id="main" className="mx-auto flex min-h-dvh w-full max-w-[380px] flex-col items-center justify-center gap-4 px-5 py-8 text-center">
+      <div className="flex flex-col items-start gap-1">
+        <Logo big />
+        {(mode === "in" || mode === "up") && <p className="pl-14 text-xs font-bold uppercase tracking-wider text-action">AI-scaffolded action planner</p>}
+      </div>
+      {(mode === "in" || mode === "up") && <div className="flex flex-col items-center gap-3">
+        <p className="display text-2xl leading-tight">Too much on your mind? Tell us, and we&rsquo;ll show you where to begin.</p>
+        <p className="text-base text-muted">Made to help with planning, focus, and getting things done.</p>
+      </div>}
+      <h1 className={mode === "in" || mode === "up" ? "text-lg font-bold" : "display text-2xl"}>{TITLE[mode]}</h1>
       <form onSubmit={submit} className="flex w-full flex-col gap-3">
         {mode !== "reset" && <input type="email" required autoComplete="email" aria-label="Email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />}
         {mode !== "forgot" && <input type="password" required minLength={mode === "in" ? undefined : 8} autoComplete={mode === "in" ? "current-password" : "new-password"}
