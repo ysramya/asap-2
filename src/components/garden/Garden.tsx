@@ -6,6 +6,7 @@ import { useApp } from "@/lib/store";
 import { DEF, LAWN, depthScale, isLiving, stageWord, wallet } from "@/lib/yard";
 import type { YardKind } from "@/types";
 import { foreground, lights, scenery } from "./Painted";
+import { paintedSky } from "./PaintedSky";
 import { useSky } from "./sky";
 import { flatItem } from "./Items";
 
@@ -764,6 +765,7 @@ export function GardenArt({ garden, edit }: { garden: G; edit?: YardEdit }) {
           : <path d="M8 -30A31 31 0 1 0 30 14A25 25 0 0 1 8 -30Z" fill="#f4f1dc" />}
       </g>
       {scene.back}
+      {paintedSky(uid, sky.hour)}
       {items.map((it) => {
         const prev = fresh[it.id];
         const isFresh = prev !== undefined;

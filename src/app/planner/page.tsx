@@ -1,128 +1,159 @@
 "use client";
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
-import { AI_NOTE } from "@/lib/ai";
-import { aiOrder, dueLabel, formatMinutes, planOrder } from "@/lib/planner";
-import { Button, PrioritySelect, ProjectLabel } from "@/components/ui";
-import { Icon } from "@/components/ui/Icon";
+import { aiConfigured, callAI } from "@/lib/ai";
+import { daysUntil, fromISO, localISO, useToday } from "@/lib/date";
+import { estimateMinutes, guessProject, newId, suggestPriority } from "@/lib/planner";
+import { Checkbox, cx } from "@/components/ui";
+import { ListenButton, MicButton } from "@/components/ui/Voice";
+import { whenText } from "@/components/tasks/DueReminder";
+import type { Task } from "@/types";
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const clock = (mins: number) => { const m = ((mins % 1440) + 1440) % 1440; const h = Math.floor(m / 60); return `${h % 12 || 12}:${pad(m % 60)} ${h < 12 ? "am" : "pm"}`; };
-const nowRounded = () => { const d = new Date(); return Math.ceil((d.getHours() * 60 + d.getMinutes()) / 5) * 5; };
+const list = (ts: Task[]) => ts.map((t) => t.title).join(", ");
 
-/** The Planner is about today only: what, in which order, and by when. Everything else lives in My Tasks. */
-export default function Planner() {
+/** The rundown without a model: plain sentences from the dates. */
+function basicRundown(open: Task[], today: string) {
+  const dated = open.filter((t) => t.due).sort((a, b) => a.due!.localeCompare(b.due!));
+  if (!dated.length) return "Nothing has a due date yet. Tap a day and add a task.";
+  const late = dated.filter((t) => daysUntil(t.due!, today) < 0);
+  const now = dated.filter((t) => daysUntil(t.due!, today) === 0);
+  const week = dated.filter((t) => { const n = daysUntil(t.due!, today); return n > 0 && n <= 7; });
+  const lines = [
+    late.length ? `Overdue: ${list(late)}.` : "",
+    now.length ? `Due today: ${list(now)}.` : "Nothing is due today.",
+    week.length ? `Coming this week: ${week.map((t) => `${t.title} (${whenText(t.due!, today)})`).join(", ")}.` : "",
+  ];
+  const first = late[0] ?? now[0] ?? week[0] ?? dated[0];
+  return [...lines.filter(Boolean), `Start with “${first.title}”.`].join("\n");
+}
+
+function Rundown({ open, today }: { open: Task[]; today: string }) {
+  const facts = open.filter((t) => t.due).map((t) => `${t.title} | due ${t.due} | ${t.priority} priority | about ${t.minutes} min`).sort().join("\n");
+  const [ai, setAi] = useState<{ key: string; text: string } | null>(null);
+  const key = `${today}\n${facts}`;
+  useEffect(() => {
+    if (!facts || !aiConfigured()) return;
+    let live = true;
+    // Wait a moment so several quick edits make one request.
+    const id = setTimeout(() => {
+      callAI<{ text: string }>("rundown", { today, tasks: facts }).then((r) => live && setAi({ key, text: r.text })).catch(() => {});
+    }, 1500);
+    return () => { live = false; clearTimeout(id); };
+  }, [facts, today, key]);
+  const fromModel = ai?.key === key;
+  const text = fromModel ? ai.text : basicRundown(open, today);
+  return (
+    <section aria-label="Your rundown" aria-live="polite" className="rounded-[20px] border-2 border-ai bg-ai-soft p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-bold">🤖 Your rundown</h2>
+        <ListenButton text={text} />
+      </div>
+      <p className="mt-2 whitespace-pre-line text-[17px]">{text}</p>
+      <p className="mt-2 text-sm text-muted">{fromModel ? "Written by AI from your calendar. It can be wrong." : "Made from your due dates."}</p>
+    </section>
+  );
+}
+
+/** A month calendar of due dates. Tap a day to see it or add to it. */
+export default function Calendar() {
   const { state, dispatch, toast } = useApp();
-  const router = useRouter();
-  const [startAt, setStartAt] = useState(nowRounded);
-  const [suggest, setSuggest] = useState<string[] | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const today = useToday();
+  const [picked, setPicked] = useState<string | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [title, setTitle] = useState("");
+  const day = picked ?? today;
 
-  const plan = useMemo(() => planOrder(state.tasks.filter((t) => !t.done)), [state.tasks]);
-  const later = useMemo(() => aiOrder(state.tasks.filter((t) => !t.done && !t.today)), [state.tasks]);
-  const total = plan.reduce((a, t) => a + t.minutes, 0);
-  const upd = (id: string, patch: object) => dispatch({ type: "update", id, patch });
-  const commit = (ids: string[]) => dispatch({ type: "reorder", ids });
-  const move = (i: number, d: number) => { const ids = plan.map((t) => t.id), j = i + d; if (j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; commit(ids); };
+  const base = fromISO(today);
+  const first = new Date(base.getFullYear(), base.getMonth() + offset, 1, 12);
+  const lead = (first.getDay() + 6) % 7; // weeks start on Monday
+  const length = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const cells = Array.from({ length: Math.ceil((lead + length) / 7) * 7 }, (_, i) => new Date(first.getFullYear(), first.getMonth(), i - lead + 1, 12));
+  const open = state.tasks.filter((t) => !t.done);
+  const on = (iso: string) => state.tasks.filter((t) => t.due === iso);
+  const undated = open.filter((t) => !t.due);
 
-  const ai = aiOrder(plan);
-  const differs = ai.some((t, i) => t.id !== plan[i]?.id);
-  const start = () => { dispatch({ type: "active", id: plan[0].id }); router.push("/focus"); };
-  const times = plan.reduce<{ from: number; to: number }[]>((acc, t) => { const from = acc.length ? acc[acc.length - 1].to : startAt; acc.push({ from, to: from + t.minutes }); return acc; }, []);
+  const add = () => {
+    const v = title.trim();
+    if (!v) return;
+    const dueNow = daysUntil(day, today) <= 0;
+    dispatch({ type: "addTasks", tasks: [{ id: newId(), title: v, project: guessProject(v), minutes: estimateMinutes(v), priority: dueNow ? "high" : suggestPriority(v, day).level, due: day, today: day === today, done: false, steps: [] }] });
+    setTitle("");
+    toast("Added to your calendar");
+  };
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, " ");
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-5">
       <header>
-        <p className="eyebrow">Planner</p>
-        <h1 className="display mt-2 text-4xl sm:text-5xl">Plan my day</h1>
-        <p className="mt-3 max-w-xl text-lg text-muted">Put today in order and see when you will finish. My Tasks holds everything else.</p>
+        <h1 className="display text-3xl sm:text-4xl">Calendar</h1>
+        <p className="text-sm text-muted">Today is {base.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })} · {zone} time</p>
       </header>
 
-      <section aria-label="Workload" className="flex flex-wrap items-center gap-3 rounded-[16px] bg-ai-soft px-5 py-4">
-        <div className="flex-1">
-          <p className="tnum text-lg font-bold">{plan.length} task{plan.length === 1 ? "" : "s"} · {formatMinutes(total)}{plan.length > 0 && <span className="font-medium text-muted"> · done by {clock(startAt + total)}</span>}</p>
-          <p className="text-sm text-muted">{total > 300 ? "That is a full day. Consider moving something out." : plan.length ? "A workload you can hold." : "Nothing planned yet. Add from the list below."}</p>
+      <Rundown open={open} today={today} />
+
+      <section aria-label="Month" className="rounded-[20px] border border-line bg-surface p-3">
+        <div className="flex items-center justify-between">
+          <button onClick={() => setOffset(offset - 1)} aria-label="Previous month" className="grid size-11 place-items-center rounded-full text-xl hover:bg-sunk">‹</button>
+          <h2 className="text-lg font-bold">{first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>
+          <button onClick={() => setOffset(offset + 1)} aria-label="Next month" className="grid size-11 place-items-center rounded-full text-xl hover:bg-sunk">›</button>
         </div>
-        <label className="flex items-center gap-2 text-sm text-muted">Start at
-          <input type="time" value={`${pad(Math.floor(startAt / 60))}:${pad(startAt % 60)}`} onChange={(e) => { const [h, m] = e.target.value.split(":").map(Number); if (!Number.isNaN(h)) setStartAt(h * 60 + m); }}
-            className="h-10 rounded-[8px] border border-line bg-surface px-2 text-ink" />
-        </label>
-        <Button variant="ai" onClick={() => setSuggest(plan.length ? aiOrder(plan).map((t) => t.id) : aiOrder(state.tasks.filter((t) => !t.done && !t.inbox)).slice(0, 3).map((t) => t.id))}><Icon name="spark" size={16} />{plan.length ? "Suggest an order" : "Suggest a plan"}</Button>
-        <Button variant="primary" disabled={!plan.length} onClick={start}><Icon name="play" size={16} />Start focus</Button>
+        <div className="mt-1 grid grid-cols-7 gap-1 text-center text-xs font-bold text-muted" aria-hidden>
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <span key={d}>{d}</span>)}
+        </div>
+        <div className="mt-1 grid grid-cols-7 gap-1">
+          {cells.map((d) => {
+            const iso = localISO(d);
+            const tasks = on(iso);
+            const waiting = tasks.filter((t) => !t.done);
+            const inMonth = d.getMonth() === first.getMonth();
+            return (
+              <button key={iso} onClick={() => setPicked(iso)} aria-pressed={day === iso} aria-current={iso === today ? "date" : undefined}
+                aria-label={`${d.toLocaleDateString(undefined, { month: "long", day: "numeric" })}, ${tasks.length} task${tasks.length === 1 ? "" : "s"}`}
+                className={cx("flex min-h-14 min-w-0 flex-col items-center gap-1 rounded-[12px] border-2 p-1 sm:min-h-20", day === iso ? "border-action bg-action-soft" : "border-transparent hover:bg-sunk", !inMonth && "opacity-35")}>
+                <span className={cx("tnum grid size-7 place-items-center rounded-full text-sm font-bold", iso === today && "bg-action text-action-ink")}>{d.getDate()}</span>
+                {waiting.length > 0 && <span aria-hidden className="flex gap-0.5 sm:hidden">{waiting.slice(0, 3).map((t) => <span key={t.id} className={cx("size-2 rounded-full", t.priority === "high" ? "bg-action" : "bg-warm")} />)}</span>}
+                {tasks.slice(0, 2).map((t) => <span key={t.id} aria-hidden className={cx("hidden w-full truncate rounded px-1 text-[11px] font-semibold sm:block", t.done ? "bg-sunk line-through" : t.priority === "high" ? "bg-action text-action-ink" : "bg-warm-soft")}>{t.title}</span>)}
+              </button>
+            );
+          })}
+        </div>
       </section>
 
-      {suggest && (() => {
-        const list = suggest.map((id) => state.tasks.find((t) => t.id === id)).filter(Boolean) as typeof plan;
-        return (
-          <section aria-label="AI suggestion" className="fade-enter rounded-[16px] border border-ai bg-surface p-5">
-            <p className="eyebrow">{plan.length ? "Suggested order" : "Suggested plan for today"}</p>
-            {list.length ? (
-              <>
-                <ol className="mt-2 list-decimal space-y-1 pl-5">{list.map((t) => <li key={t.id}>{t.title} <span className="tnum text-muted">({t.minutes} min · {t.priority} priority{t.due ? ` · ${dueLabel(t.due)?.toLowerCase()}` : ""})</span></li>)}</ol>
-                <p className="mt-2 text-xs text-muted">{AI_NOTE} Ordered by priority, then deadline, then length. Nothing changes until you apply it.</p>
-                <div className="mt-3 flex gap-2">
-                  <Button size="sm" variant="primary" onClick={() => { if (!plan.length) dispatch({ type: "setToday", ids: list.map((t) => t.id) }); commit(list.map((t) => t.id)); setSuggest(null); toast("Plan applied"); }}>Apply this</Button>
-                  <Button size="sm" onClick={() => setSuggest(null)}>Dismiss</Button>
-                </div>
-              </>
-            ) : <p className="mt-2 text-muted">No open tasks to plan. Add one from Home or My Tasks.</p>}
-          </section>
-        );
-      })()}
-
-      <section aria-labelledby="plan-h">
-        <div className="mb-2 flex items-end justify-between gap-3">
-          <h2 id="plan-h" className="text-xl font-bold">Today, in order</h2>
-          {plan.length > 1 && <p className="text-sm text-muted">{differs ? "Your order differs from the AI's suggestion. That is fine." : "Matches the AI's suggested order."}</p>}
-        </div>
-        {plan.length ? (
-          <ol className="flex flex-col divide-y divide-line rounded-[16px] border border-line bg-surface p-1">
-            {plan.map((t, i) => (
-              <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3">
-                <div className="flex flex-col">
-                  <button aria-label={`Move “${t.title}” up`} disabled={i === 0} onClick={() => move(i, -1)} className="grid size-8 place-items-center rounded-md text-muted hover:bg-sunk disabled:opacity-30"><Icon name="chevron" className="-rotate-90" size={16} /></button>
-                  <button aria-label={`Move “${t.title}” down`} disabled={i === plan.length - 1} onClick={() => move(i, 1)} className="grid size-8 place-items-center rounded-md text-muted hover:bg-sunk disabled:opacity-30"><Icon name="chevron" className="rotate-90" size={16} /></button>
-                </div>
-                <div className="w-[92px] shrink-0">
-                  <p className="tnum text-sm font-bold">{clock(times[i].from)}</p>
-                  <p className="tnum text-xs text-muted">to {clock(times[i].to)}</p>
-                </div>
-                <div className="min-w-[160px] flex-1">
-                  <p className="text-[17px] font-semibold">{t.title}</p>
-                  <div className="flex flex-wrap gap-x-3"><ProjectLabel name={t.project} />{t.due && <span className="text-sm text-muted">{dueLabel(t.due)}</span>}</div>
-                </div>
-                <PrioritySelect compact value={t.priority} onChange={(p) => upd(t.id, { priority: p })} label={`Priority for ${t.title}`} />
-                <label className="flex items-center gap-1 text-sm text-muted"><span className="sr-only">Estimated minutes for {t.title}</span>
-                  <input type="number" min={5} max={480} step={5} value={t.minutes} onChange={(e) => upd(t.id, { minutes: Math.max(5, Math.min(480, Number(e.target.value) || 5)) })}
-                    className="tnum h-9 w-[68px] rounded-[8px] border border-line bg-surface px-2 text-ink" />min
-                </label>
-                <button aria-label={`Remove “${t.title}” from today`} onClick={() => upd(t.id, { today: false, rank: undefined })} className="grid size-9 place-items-center rounded-full text-muted hover:bg-sunk"><Icon name="close" size={16} /></button>
+      <section aria-label="Selected day" className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-4">
+        <h2 className="text-xl font-bold">{day === today ? "Today" : fromISO(day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h2>
+        {on(day).length ? (
+          <ul className="flex flex-col gap-2">
+            {on(day).map((t) => (
+              <li key={t.id} className="flex items-center gap-2 rounded-[12px] border border-line px-2">
+                <Checkbox checked={t.done} label={`Mark “${t.title}” done`} onChange={() => dispatch({ type: "toggle", id: t.id })} />
+                <Link href={`/task?id=${t.id}`} className={cx("flex min-h-12 flex-1 items-center font-bold", t.done && "text-muted line-through")}>{t.title}</Link>
+                {!t.done && t.priority === "high" && <span className="rounded-full bg-action px-2 py-0.5 text-xs font-bold text-action-ink">High</span>}
               </li>
             ))}
-          </ol>
-        ) : <p className="rounded-[16px] border border-dashed border-line px-6 py-8 text-center text-muted">Nothing is planned for today. Add tasks from the list below.</p>}
+          </ul>
+        ) : <p className="text-muted">Nothing due this day.</p>}
+        <form onSubmit={(e) => { e.preventDefault(); add(); }} className="flex gap-2">
+          <label htmlFor="cal-add" className="sr-only">New task due this day</label>
+          <input id="cal-add" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a task due this day…" className="h-12 min-w-0 flex-1 rounded-full border-2 border-line bg-bg px-4" />
+          <button type="submit" disabled={!title.trim()} className="h-12 rounded-full bg-action px-5 font-bold text-action-ink disabled:opacity-40">Add</button>
+        </form>
+        <MicButton onText={setTitle} />
       </section>
 
-      <section aria-labelledby="later-h">
-        <h2 id="later-h" className="mb-2 text-xl font-bold">Add from My Tasks</h2>
-        {later.length ? (
-          <>
-            <ul className="flex flex-col divide-y divide-line rounded-[16px] border border-line bg-surface p-1">
-              {(showAll ? later : later.slice(0, 5)).map((t) => (
-                <li key={t.id} className="flex items-center gap-3 px-3 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{t.title}</p>
-                    <p className="text-sm text-muted">{t.project} · {t.minutes} min · {t.priority} priority{t.due ? ` · ${dueLabel(t.due)?.toLowerCase()}` : ""}</p>
-                  </div>
-                  <Button size="sm" onClick={() => { upd(t.id, { today: true, rank: plan.length }); }}><Icon name="plus" size={14} />Add to today</Button>
-                </li>
-              ))}
-            </ul>
-            {later.length > 5 && <Button variant="ghost" className="mt-2" onClick={() => setShowAll((v) => !v)}>{showAll ? "Show fewer" : `Show ${later.length - 5} more`}</Button>}
-          </>
-        ) : <p className="text-muted">Every open task is already in today's plan.</p>}
-      </section>
+      {undated.length > 0 && (
+        <details className="rounded-[20px] border border-line bg-surface p-4">
+          <summary className="min-h-8 cursor-pointer font-bold">No date yet ({undated.length})</summary>
+          <ul className="mt-2 flex flex-col gap-2">
+            {undated.map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 flex-1">{t.title}</span>
+                <button onClick={() => dispatch({ type: "update", id: t.id, patch: { due: day } })} className="min-h-11 shrink-0 rounded-full border-2 border-line px-3 text-sm font-bold">Due {whenText(day, today).toLowerCase() === "today" ? "today" : fromISO(day).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

@@ -51,6 +51,7 @@ export function skyAt(h: number) {
   const p = day ? (h - RISE) / (SET - RISE) : ((h - SET + 24) % 24) / (24 - SET + RISE);
   const night = a.night + (b.night - a.night) * t;
   return {
+    hour: h,
     day,
     label: h < 5 ? "night" : h < 8 ? "sunrise" : h < 12 ? "morning" : h < 17 ? "afternoon" : h < 20.5 ? "sunset" : "night",
     x: Math.round(360 + 520 * p),

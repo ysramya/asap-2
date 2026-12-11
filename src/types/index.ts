@@ -15,6 +15,7 @@ export type Task = {
   minutes: number;
   priority: Priority;
   due?: string; // ISO date, only set by the user
+  bumped?: string; // the due date that already raised this to high priority
   today: boolean;
   done: boolean;
   doneAt?: number;

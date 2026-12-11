@@ -1,4 +1,5 @@
 "use client";
+import { localISO } from "./date";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { ChatMessage, Garden, Priority, Settings, Step, Task, YardKind } from "@/types";
 import { newId } from "./planner";
@@ -29,7 +30,7 @@ function growTrees(g: Garden, tasks: Task[], project: string): Garden {
   return { ...g, trees: [...g.trees, project] };
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localISO();
 const mk = (title: string, project: string, minutes: number, extra: Partial<Task> = {}): Task => ({
   id: newId(), title, project, minutes, priority: "medium", today: false, done: false, steps: [], ...extra,
 });

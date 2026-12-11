@@ -1,3 +1,4 @@
+import { localISO } from "./date";
 import type { DumpItem, Priority, Step, Task } from "@/types";
 
 /**
@@ -25,13 +26,13 @@ const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "frida
 export function explicitDue(text: string, now = new Date()): string | undefined {
   const t = text.toLowerCase();
   const d = new Date(now);
-  if (/\btoday\b/.test(t)) return d.toISOString().slice(0, 10);
-  if (/\btomorrow\b/.test(t)) { d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); }
+  if (/\btoday\b/.test(t)) return localISO(d);
+  if (/\btomorrow\b/.test(t)) { d.setDate(d.getDate() + 1); return localISO(d); }
   const i = WEEKDAYS.findIndex((w) => new RegExp(`\\b${w}\\b`).test(t));
   if (i >= 0) {
     const diff = (i - d.getDay() + 7) % 7 || 7;
     d.setDate(d.getDate() + diff);
-    return d.toISOString().slice(0, 10);
+    return localISO(d);
   }
   return undefined;
 }
@@ -100,6 +101,17 @@ type Raw = Pick<Step, "text" | "minutes"> & { doneWhen?: string; why?: string };
 
 /** Built-in "how" for a single step, used when no model is connected. */
 const HOW: [RegExp, string[]][] = [
+  [/re-read the role/i, ["Open the job posting", "Read it once, slowly", "Copy the three things they ask for most into a note"]],
+  [/story for each need/i, ["Pick the first need from your note", "Think of one time you did something like it", "Write three lines: what happened, what you did, how it ended", "Repeat for the other two"]],
+  [/tell me about yourself/i, ["Write one line about what you do now", "Write one line about something you did well", "Write one line about why you want this job", "Read the three lines aloud"]],
+  [/questions to ask them/i, ["Think about what you want to know about the work", "Write it as one question", "Write a second one about the team"]],
+  [/open the portfolio/i, ["Find your portfolio file or website", "Open it", "Scroll to the introduction at the top"]],
+  [/two-sentence introduction/i, ["Type: “I’m ___, and I make ___.”", "Fill in the blanks", "Add one sentence about what you want to do next", "Leave it rough"]],
+  [/strongest project/i, ["List your projects", "Circle the one you’re proudest of", "Move it to the top"]],
+  [/read it aloud/i, ["Read the first sentence out loud", "Fix any part you trip on", "Carry on to the end"]],
+  [/gather the documents/i, ["Open the application and see what it asks for", "Make one folder for it", "Put your resume and other files in the folder"]],
+  [/fill in the form/i, ["Open the form", "Fill in your name and contact details first", "Answer each box with a rough answer", "Don’t go back to fix things yet"]],
+  [/check each field/i, ["Read each answer once, top to bottom", "Check the right files are attached", "Press Submit", "Look for the confirmation message"]],
   [/what finished looks like|what the audience/i, ["Write who it is for in a few words", "Finish this sentence: “When I’m done, I will have…”", "List up to three things it must include", "Note when it has to be ready"]],
   [/gather/i, ["List the files, links and details you need", "Open each one, or put them all in one folder", "Write down anything missing and who has it", "Close everything else"]],
   [/main piece/i, ["Set a timer for the time shown", "Write rough headings first", "Fill in each heading with short notes", "Skip anything you get stuck on and come back to it"]],
@@ -174,7 +186,7 @@ export const PRIORITIES: Priority[] = ["high", "medium", "low"];
 export const PRIORITY_LABEL: Record<Priority, string> = { high: "High", medium: "Medium", low: "Low" };
 const PR: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+const iso = localISO;
 /** A suggestion only. The user always has the last word on a task's priority. */
 export function suggestPriority(title: string, due?: string, now = new Date()): { level: Priority; reason: string } {
   const t = title.toLowerCase();
@@ -215,7 +227,7 @@ export function taskStatus(t: Task, activeId?: string | null): Status {
 
 export function dueLabel(due?: string, now = new Date()): string | undefined {
   if (!due) return undefined;
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const iso = localISO;
   const tm = new Date(now); tm.setDate(tm.getDate() + 1);
   if (due === iso(now)) return "Due today";
   if (due === iso(tm)) return "Due tomorrow";

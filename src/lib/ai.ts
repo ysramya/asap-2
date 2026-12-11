@@ -8,7 +8,7 @@ export const aiConfigured = () => process.env.NEXT_PUBLIC_AI_ENABLED === "true";
 export const AI_NOTE = "Drafted with built-in rules. Connect a model to get tailored plans.";
 export const MODEL_NOTE = "Written by an AI model from only the text you provided. Check it before relying on it.";
 
-export type AiKind = "steps" | "draft-plan" | "draft-write" | "draft-check" | "draft-revise";
+export type AiKind = "rundown" | "plan-chat" | "coach" | "coach-doc" | "steps" | "draft-plan" | "draft-write" | "draft-check" | "draft-revise";
 /** Calls the server route. Throws when the model is not configured or fails, so callers can fall back. */
 export async function callAI<T = unknown>(kind: AiKind, input: Record<string, unknown>): Promise<T> {
   const res = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, ...input }) });

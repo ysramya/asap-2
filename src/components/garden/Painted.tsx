@@ -51,6 +51,13 @@ export function foreground(): ReactNode {
   );
 }
 
+/** Where the string lights hang: start, sag point, end. */
+const STRINGS = [
+  [[700, 285], [800, 340], [900, 280]],
+  [[900, 280], [1020, 335], [1150, 270]],
+  [[40, 330], [170, 385], [300, 335]],
+] as const;
+
 /**
  * Time-of-day grading over the whole painting. `night` runs from 0 (midday)
  * through about 0.15 (late afternoon) to 0.34 (full night).
@@ -75,10 +82,28 @@ export function lights(uid: string, night: number): ReactNode {
         </g>
         <ellipse cx="880" cy="450" rx="220" ry="62" fill={`url(#${uid}lamp)`} opacity=".7" />
       </g>
+      {/* String lights, only after dark. */}
+      <g opacity={Math.max(dark, dusk * 0.6)}>
+        {STRINGS.map(([a, b, c], s) => {
+          // A quadratic sag from a to c, with bulbs spaced along it.
+          const at = (t: number, i: 0 | 1) => (1 - t) * (1 - t) * a[i] + 2 * (1 - t) * t * b[i] + t * t * c[i];
+          return (
+            <g key={s}>
+              <path d={`M${a}Q${b} ${c}`} fill="none" stroke="#2c1d14" strokeWidth="1.5" />
+              {Array.from({ length: 9 }, (_, n) => {
+                const t = (n + 0.5) / 9, x = at(t, 0), y = at(t, 1) + 5;
+                return (
+                  <g key={n}>
+                    <circle className="glow2" style={delay(n * 0.45 + s)} cx={x} cy={y} r="14" fill={`url(#${uid}lamp)`} />
+                    <circle cx={x} cy={y} r="3.6" fill="#fff2b3" />
+                  </g>
+                );
+              })}
+            </g>
+          );
+        })}
+      </g>
       <g opacity={dark}>
-        {[[330, 40], [420, 96], [505, 34], [560, 130], [655, 58], [720, 150], [800, 44], [880, 100], [960, 30], [1050, 78], [1140, 40], [470, 170], [610, 22], [840, 160]].map(([x, y], i) => (
-          <circle key={x} className="glow2" style={delay(i * 0.7)} cx={x} cy={y} r={i % 3 ? 1.8 : 2.8} fill="#fff" />
-        ))}
         {[[480, 400], [560, 470], [340, 350], [980, 520], [720, 360], [250, 500]].map(([x, y], i) => (
           <circle key={x} className="mote" style={{ "--md": `${9 + i}s`, "--ml": `${-i * 2.1}s` } as CSSProperties} cx={x} cy={y} r="3" fill="#fff3a0" />
         ))}

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useApp } from "@/lib/store";
 import { Button, PrioritySelect, cx } from "@/components/ui";
 import { Icon } from "@/components/ui/Icon";
+import { MicButton } from "@/components/ui/Voice";
 import { StepHow } from "@/components/tasks/StepHow";
 import { AI_NOTE, MODEL_NOTE, aiConfigured, callAI } from "@/lib/ai";
 import { estimateMinutes, guessProject, newId, projectsOf, stepsFor, suggestPriority } from "@/lib/planner";
@@ -21,6 +22,7 @@ export function TaskComposer({ addToToday = false, id = "composer" }: { addToTod
   const [draft, setDraft] = useState<Step[] | null>(null);
   const [byModel, setByModel] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false);
 
   const clean = title.trim();
   const chosen = project ?? (clean ? guessProject(clean) : "Inbox");
@@ -63,25 +65,33 @@ export function TaskComposer({ addToToday = false, id = "composer" }: { addToTod
           <Icon name="spark" size={16} />Break down with AI
         </Button>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-        <label className="flex items-center gap-2 text-sm text-muted">Due
-          <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className={cx(field, "text-ink")} aria-label="Deadline" />
+      <MicButton onText={(t) => { setTitle(t); setDraft(null); }} className="mt-2" />
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
+        <button type="button" aria-expanded={more} onClick={() => setMore((m) => !m)} className="inline-flex min-h-11 items-center gap-2 text-[15px] font-bold text-muted hover:text-ink">
+          <span aria-hidden>⚙️</span>{more ? "Hide options" : "Options: date, folder, importance"}
+        </button>
+        <Button type="button" variant="ghost" onClick={() => openDump()} className="hidden sm:inline-flex">Brain Dump</Button>
+      </div>
+      {more && (
+      <div className="fade-enter mt-2 flex flex-col gap-4 rounded-[14px] bg-sunk/60 p-4">
+        <label className="flex flex-col gap-1 text-[15px] font-bold">📅 When is it due?
+          <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className={cx(field, "max-w-56 font-medium text-ink")} />
         </label>
-        <label className="flex items-center gap-2 text-sm text-muted">Project
-          <select value={chosen} onChange={(e) => setProject(e.target.value)} className={cx(field, "text-ink")}>
-            {projectsOf(state.tasks).map((p) => <option key={p}>{p}</option>)}
+        <label className="flex flex-col gap-1 text-[15px] font-bold">📁 Which folder should it go in?
+          <select value={chosen} onChange={(e) => setProject(e.target.value)} className={cx(field, "max-w-56 font-medium text-ink")}>
+            {projectsOf(state.tasks).map((p) => <option key={p} value={p}>{p === "Inbox" ? "Inbox (sort it later)" : p}</option>)}
           </select>
         </label>
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col items-start gap-1">
+          <span className="text-[15px] font-bold">🚩 How important is it?</span>
           <PrioritySelect value={level} onChange={setPrio} suggested={clean && prio === null ? sug.level : undefined} />
-          {clean && <p className="text-xs text-muted">{prio === null ? `AI suggests ${sug.level} because ${sug.reason}. Change it any time.` : "Set by you."}</p>}
         </div>
-        <button type="button" aria-pressed={today} onClick={() => setToday((t) => !t)}
-          className={cx("h-11 rounded-[10px] border px-3 text-sm font-semibold", today ? "border-action bg-action-soft text-ink" : "border-line text-muted hover:bg-sunk")}>
-          {today ? "In My Day ✓" : "Add to My Day"}
-        </button>
-        <Button type="button" variant="ghost" onClick={() => openDump()} className="ml-auto hidden sm:inline-flex">Brain Dump</Button>
+        <label className="flex min-h-11 items-center gap-3 text-[15px] font-bold">
+          <input type="checkbox" checked={today} onChange={(e) => setToday(e.target.checked)} className="size-5 accent-[var(--action)]" />
+          ☀️ Do it today
+        </label>
       </div>
+      )}
       {draft && (
         <div className="fade-enter mt-3 rounded-[14px] border border-ai bg-ai-soft p-4" role="region" aria-label="Suggested steps">
           <p className="eyebrow">Suggested steps (saved with the task)</p>

@@ -17,8 +17,8 @@ export type DragApi = {
 };
 
 /** One task as a card. Drag it anywhere, or use the arrows; suggestions never move it for you. */
-export function TaskCard({ task, rank, suggested, drag, canDrag, onEdit, onShift, first, last }: {
-  task: Task; rank?: number; suggested?: boolean; drag: DragApi; canDrag: boolean; onEdit: () => void;
+export function TaskCard({ task, rank, suggested, drag, canDrag, onShift, first, last }: {
+  task: Task; rank?: number; suggested?: boolean; drag: DragApi; canDrag: boolean;
   onShift: (dir: -1 | 1) => void; first: boolean; last: boolean;
 }) {
   const { state } = useApp();
@@ -79,7 +79,7 @@ export function TaskCard({ task, rank, suggested, drag, canDrag, onEdit, onShift
       <div className="flex items-start gap-1">
         <Checkbox checked={task.done} onChange={() => complete(task)} label={`Mark “${task.title}” done`} />
         <div className="min-w-0 flex-1 pt-2">
-          <button onClick={onEdit} className="text-left text-[17px] font-semibold leading-snug hover:underline">{task.title}</button>
+          <Link href={`/task?id=${task.id}`} draggable={false} className="block text-left text-[17px] font-semibold leading-snug hover:underline">{task.title}</Link>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1"><ProjectLabel name={task.project} /><span className="tnum text-sm text-muted">{task.minutes} min</span></div>
         </div>
         {canDrag && <span className="grid size-11 shrink-0 touch-none place-items-center rounded-[10px] text-muted active:bg-sunk" aria-hidden title="Drag to reorder"
@@ -99,8 +99,7 @@ export function TaskCard({ task, rank, suggested, drag, canDrag, onEdit, onShift
         </div>
       )}
       <div className="mt-auto flex items-center gap-1 border-t border-line pt-2">
-        <Link href={`/task?id=${task.id}`} className="inline-flex h-11 items-center sm:h-9 gap-1.5 rounded-[8px] px-2.5 text-sm font-semibold text-ai-ink hover:bg-ai-soft"><Icon name="spark" size={14} />Plan</Link>
-        <button onClick={onEdit} className="inline-flex h-11 items-center sm:h-9 rounded-[8px] px-2.5 text-sm font-semibold text-muted hover:bg-sunk hover:text-ink">Edit</button>
+        <Link href={`/task?id=${task.id}`} draggable={false} className="inline-flex h-11 items-center gap-2 rounded-full bg-action px-5 text-[15px] font-bold text-action-ink"><Icon name="play" size={14} />{done ? "Continue" : "Start"}</Link>
         {canDrag && (
           <span className="ml-auto flex">
             <button aria-label={`Move “${task.title}” earlier`} disabled={first} onClick={() => onShift(-1)} className="grid size-11 place-items-center rounded-[8px] sm:size-9 text-muted hover:bg-sunk disabled:opacity-30"><Icon name="chevron" size={16} className="rotate-180" /></button>

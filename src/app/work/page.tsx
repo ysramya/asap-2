@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useApp } from "@/lib/store";
-import { Button, EmptyState, Overlay, cx } from "@/components/ui";
+import { Button, EmptyState, cx } from "@/components/ui";
 import { Icon } from "@/components/ui/Icon";
 import { aiOrder, projectsOf, taskStatus } from "@/lib/planner";
 import type { Task } from "@/types";
@@ -11,7 +11,7 @@ import { PRIORITIES, PRIORITY_LABEL } from "@/lib/planner";
 import type { Priority } from "@/types";
 
 function TaskList({ list, empty, openDump }: { list: Task[]; empty: string; openDump: () => void }) {
-  return list.length ? <ul className="flex flex-col divide-y divide-line rounded-[16px] border border-line bg-surface p-1">{list.map((t) => <TaskRow key={t.id} task={t} expandable />)}</ul>
+  return list.length ? <ul className="flex flex-col divide-y divide-line rounded-[16px] border border-line bg-surface p-1">{list.map((t) => <TaskRow key={t.id} task={t} />)}</ul>
     : <EmptyState title="Nothing here" body={empty} action={<Button className="shrink-0 whitespace-nowrap" onClick={() => openDump()}>Open Brain Dump</Button>} />;
 }
 
@@ -30,7 +30,6 @@ export default function Work() {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [overCol, setOverCol] = useState<Priority | null>(null);
-  const [editId, setEditId] = useState<string | null>(null);
 
   const match = (t: Task) =>
     (!q || t.title.toLowerCase().includes(q.toLowerCase())) &&
@@ -43,7 +42,6 @@ export default function Work() {
   const open = order === "suggested" ? aiOrder(mine) : mine;
   const canDrag = order === "mine" && tab === "Tasks";
   const differs = suggestedAll.some((t, i) => t.id !== state.tasks.filter((x) => !x.done)[i]?.id);
-  const editing = state.tasks.find((t) => t.id === editId);
   const clear = () => { setDragId(null); setOverId(null); setOverCol(null); };
   const drag = {
     dragId, overId, start: (id: string) => setDragId(id), over: (id: string) => { setOverId(id); setOverCol(null); },
@@ -127,7 +125,7 @@ export default function Work() {
         {tab === "Tasks" && (open.length ? (
           layout === "cards" ? (
             <ul className="grid gap-3 sm:grid-cols-2" onDragOver={(e) => { if (canDrag && dragId) e.preventDefault(); }} onDrop={() => { if (canDrag && dragId) { dispatch({ type: "moveTask", id: dragId, beforeId: null }); clear(); } }}>
-              {open.map((t, i) => <TaskCard key={t.id} task={t} rank={rankOf(t.id)} suggested={rankOf(t.id) < 3} drag={drag} canDrag={canDrag} onEdit={() => setEditId(t.id)} onShift={(d) => shift(open, i, d)} first={i === 0} last={i === open.length - 1} />)}
+              {open.map((t, i) => <TaskCard key={t.id} task={t} rank={rankOf(t.id)} suggested={rankOf(t.id) < 3} drag={drag} canDrag={canDrag} onShift={(d) => shift(open, i, d)} first={i === 0} last={i === open.length - 1} />)}
             </ul>
           ) : (
             <div className="grid gap-4 md:grid-cols-3">
@@ -138,7 +136,7 @@ export default function Work() {
                     className={cx("flex min-h-[160px] flex-col gap-3 rounded-[16px] bg-sunk/70 p-3 transition-shadow", overCol === p && "ring-2 ring-action")}>
                     <h2 className="px-1 text-sm font-bold">{PRIORITY_LABEL[p]} <span className="font-medium text-muted">· {col.length}</span></h2>
                     <ul className="flex flex-col gap-3">
-                      {col.map((t, i) => <TaskCard key={t.id} task={t} rank={rankOf(t.id)} suggested={rankOf(t.id) < 3} drag={drag} canDrag={canDrag} onEdit={() => setEditId(t.id)} onShift={(d) => shift(col, i, d)} first={i === 0} last={i === col.length - 1} />)}
+                      {col.map((t, i) => <TaskCard key={t.id} task={t} rank={rankOf(t.id)} suggested={rankOf(t.id) < 3} drag={drag} canDrag={canDrag} onShift={(d) => shift(col, i, d)} first={i === 0} last={i === col.length - 1} />)}
                     </ul>
                     {!col.length && <p className="grid flex-1 place-items-center px-2 text-center text-sm text-muted">{canDrag ? "Drop a task here" : "Nothing here"}</p>}
                   </section>
@@ -149,9 +147,6 @@ export default function Work() {
         ) : <EmptyState title="Nothing here" body="Capture a task above, or sort out a brain dump." action={<Button onClick={() => openDump()}>Open Brain Dump</Button>} />)}
         {tab === "Completed" && <TaskList openDump={openDump} list={done} empty="Finished tasks will show up here." />}
       </div>
-      <Overlay open={!!editing} onClose={() => setEditId(null)} title="Edit task">
-        {editing && <div className="overflow-y-auto p-3"><div className="flex items-center justify-between px-3 pt-2"><h2 className="text-lg font-bold">Edit task</h2><Button size="sm" variant="ghost" onClick={() => setEditId(null)}>Close</Button></div><ul><TaskRow key={editing.id} task={editing} expandable defaultOpen /></ul></div>}
-      </Overlay>
     </div>
   );
 }

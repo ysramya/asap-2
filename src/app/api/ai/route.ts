@@ -8,11 +8,30 @@ const hits = new Map<string, number[]>();
 
 const SYSTEM = `You help people who are overwhelmed turn work into small, concrete steps. Be calm, specific and brief. Never invent facts about the user; use only the text provided. Never claim to have sent messages or changed anything outside this conversation.`;
 
-function prompt(b: Record<string, unknown>): { user: string; json: boolean; max: number } | null {
+function prompt(b: Record<string, unknown>): { user: string; json: boolean; max: number; search?: boolean } | null {
   const s = (k: string) => String(b[k] ?? "").slice(0, 12000);
   switch (b.kind) {
     case "steps":
       return { json: true, max: 1500, user: `Break this task into 3 to 6 steps, each doable in under 25 minutes.\nTask: ${s("title")}\nContext: ${s("notes")}\nReturn only JSON: {"steps":[{"text":"imperative, one action","minutes":number,"doneWhen":"observable finish line","why":"one sentence on why this step is here","confidence":"High|Medium|Low"}],"note":"one sentence on how you decided"}. Use Low confidence when the estimate depends on things you cannot know.` };
+    case "coach":
+      return { json: false, max: 1200, user: `You are coaching someone who finds it hard to get started, through one small action.\nTheir task: ${s("title")}\nCurrent step: ${s("step")}\nCurrent action: ${s("action")}\nConversation so far:\n${s("history") || "(none yet)"}\nThe reader has ADHD and it may be read aloud: use very simple words, short lines, at most 40 words, no Markdown. If this is the start, show how the action is done with one short example, then ask one question. Otherwise respond to their last answer, help them improve it, and ask only one next question. When you have enough, say so and suggest pressing "Make my document" or starting the Pomodoro timer.` };
+    case "coach-doc":
+      return { json: false, max: 3000, user: `Write the document this person needs for their task (for example an outline, report, script or checklist), in plain readable Markdown. Use only what they told you and mark anything missing as "To fill in".\nTask: ${s("title")}\nCurrent step: ${s("step")}\nCurrent action: ${s("action")}\nConversation:\n${s("history")}` };
+    case "plan-chat":
+      return { json: true, max: 2000, search: /research|search|look (it )?up|find out/i.test(s("last")), user: `You are chatting with someone with ADHD who needs help getting a task done. Use very simple words.
+They describe themselves as: ${s("role") || "not said"}. Fit your questions and steps to that.
+Conversation so far (oldest first):
+${s("history")}
+
+How to answer:
+- While you are missing important details, ask exactly ONE short question (under 25 words) and give 2 to 4 short tap-to-answer options. For an interview, find out in turn: job or academic or other, the role or course, the company or school, and when it is.
+- When you have enough (usually after 2 to 4 questions), or the person asks for the steps or asks you to research, give 4 to 7 steps in the best order. In "message", say in one or two short sentences what you based them on.
+- "confidence" is 0 to 100: how sure you are that this is the best next step for this person. Be honest; use lower numbers when you are guessing.
+- Never invent facts about a company or person. Only say you looked something up if you actually searched.
+Return only JSON, with "steps" empty while you are still asking:
+{"message":"","options":[],"title":"short task name","steps":[{"text":"one clear action","minutes":10,"confidence":80,"why":"one short sentence"}]}` };
+    case "rundown":
+      return { json: false, max: 600, user: `Today is ${s("today")}. These are the person's open tasks with due dates:\n${s("tasks")}\nGive a short, kind rundown for someone with ADHD: what is overdue or due today, what is coming this week, and the one thing to start with. Very simple words, short lines, at most 60 words, no Markdown. Use only these tasks.` };
     case "draft-plan":
       return { json: true, max: 800, user: `Goal: ${s("goal")}\nNotes:\n${s("notes")}\nPlan a short working document that achieves the goal. Return only JSON: {"plan":["section title: what it will say", ...]} with 3 to 7 items.` };
     case "draft-write":
@@ -25,23 +44,29 @@ function prompt(b: Record<string, unknown>): { user: string; json: boolean; max:
   return null;
 }
 
-type Ask = { user: string; json: boolean; max: number };
+type Ask = { user: string; json: boolean; max: number; search?: boolean };
+type Source = { title: string; url: string };
 
-/** Both return the reply text, or null when the provider refuses or fails. */
-async function gemini(key: string, p: Ask): Promise<string | null> {
+/** Returns the reply text (and any web sources), or null when Gemini refuses or fails. */
+async function gemini(key: string, p: Ask): Promise<{ text: string; sources: Source[] } | null> {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
     method: "POST",
     headers: { "x-goog-api-key": key, "content-type": "application/json" },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM }] },
       contents: [{ role: "user", parts: [{ text: p.user }] }],
+      ...(p.search && { tools: [{ google_search: {} }] }),
       // The model's thinking counts against this limit, so leave generous room.
-      generationConfig: { maxOutputTokens: p.max + 6000, ...(p.json && { responseMimeType: "application/json" }) },
+      generationConfig: { maxOutputTokens: p.max + 6000, ...(p.json && !p.search && { responseMimeType: "application/json" }) },
     }),
   });
   if (!r.ok) { console.error("gemini", r.status, (await r.text()).slice(0, 500)); return null; }
-  const data = (await r.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
-  return data.candidates?.[0]?.content?.parts?.filter((c) => !c.thought).map((c) => c.text ?? "").join("") || null;
+  const data = (await r.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[] } }[] };
+  const c = data.candidates?.[0];
+  const text = c?.content?.parts?.filter((x) => !x.thought).map((x) => x.text ?? "").join("");
+  if (!text) return null;
+  const sources = (c?.groundingMetadata?.groundingChunks ?? []).flatMap((g) => (g.web?.uri ? [{ title: g.web.title ?? "Source", url: g.web.uri }] : [])).slice(0, 4);
+  return { text, sources };
 }
 
 async function claude(key: string, p: Ask): Promise<string | null> {
@@ -71,11 +96,24 @@ export async function POST(req: Request) {
   const p = prompt(body);
   if (!p || JSON.stringify(body).length > MAX_IN * 2) return Response.json({ error: "bad-request" }, { status: 400 });
 
-  const text = geminiKey ? await gemini(geminiKey, p) : await claude(claudeKey!, p);
+  let text: string | null = null;
+  let sources: Source[] = [];
+  let searched = false;
+  if (geminiKey) {
+    let out = await gemini(geminiKey, p);
+    searched = !!(out && p.search);
+    // Web search has its own free limit; answer without it rather than fail.
+    if (!out && p.search) out = await gemini(geminiKey, { ...p, search: false });
+    if (out) ({ text, sources } = out);
+  } else {
+    text = await claude(claudeKey!, p);
+  }
   if (text === null) return Response.json({ error: "upstream" }, { status: 502 });
   if (!p.json) return Response.json({ text });
   try {
-    return Response.json(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")));
+    // Searched answers can wrap the JSON in other words, so take the outermost object.
+    const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as Record<string, unknown>;
+    return Response.json(body.kind === "plan-chat" ? { ...parsed, sources, searched } : parsed);
   } catch {
     return Response.json({ error: "unparseable" }, { status: 502 });
   }

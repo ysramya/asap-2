@@ -7,6 +7,8 @@ import { AI_NOTE } from "@/lib/ai";
 import { Button, Motif, Overlay, cx } from "@/components/ui";
 import { Icon } from "@/components/ui/Icon";
 import { AskPanel } from "@/components/assistant/AskPanel";
+import { WeekPlan } from "@/components/tasks/WeekPlan";
+import { RoundClock } from "@/components/tasks/RoundClock";
 import type { Step } from "@/types";
 
 const POMO = 25 * 60, BREAK = 5 * 60;
@@ -16,11 +18,11 @@ export default function Focus() {
   const { state, dispatch, toast } = useApp();
   const task = useMemo(() => state.tasks.find((t) => t.id === state.activeTaskId && !t.done) ?? pickToday(state.tasks, 1)[0], [state.tasks, state.activeTaskId]);
 
-  const [mode, setMode] = useState<"standard" | "pomodoro">("standard");
+  const [mode, setMode] = useState<"standard" | "pomodoro">("pomodoro");
   const [running, setRunning] = useState(false);
   const [onBreak, setOnBreak] = useState(false);
   const [breakPrompt, setBreakPrompt] = useState(false);
-  const [clock, setClock] = useState(0); // standard: elapsed. pomodoro: remaining
+  const [clock, setClock] = useState(POMO); // standard: elapsed. pomodoro: remaining
   const [focused, setFocused] = useState(0);
   const [assist, setAssist] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
@@ -97,7 +99,7 @@ export default function Focus() {
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between">
         <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-[#f2ead6] hover:bg-white/10"><Icon name="close" size={18} />Exit focus</Link>
         <div role="group" aria-label="Timer mode" className="flex rounded-full bg-white/10 p-1">
-          {(["standard", "pomodoro"] as const).map((m) => (
+          {(["pomodoro", "standard"] as const).map((m) => (
             <button key={m} aria-pressed={mode === m} onClick={() => changeMode(m)} className={cx("min-h-10 rounded-full px-4 text-sm font-bold capitalize", mode === m ? "bg-[#f7eddb] text-[#2e3320]" : "text-[#f2ead6]")}>{m}</button>
           ))}
         </div>
@@ -130,12 +132,15 @@ export default function Focus() {
             </>
           )}
 
-          <div className="mt-8 flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div role="timer" aria-live="off" aria-label={onBreak ? "Break time remaining" : mode === "pomodoro" ? "Time remaining" : "Time elapsed"}>
-              <span className="tnum text-6xl font-medium tracking-tight sm:text-7xl">{fmt(clock)}</span>
-              <p className="mt-1 text-sm text-[#f2ead6]">{running ? (onBreak ? "Rest. You've earned it." : "In progress") : clock > 0 && clock !== POMO ? "Paused" : "Starts when you press Start"}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
+          <div className="mt-6 flex flex-col items-center gap-5">
+            {/* Pomodoro empties the slice; the standard timer fills the dial once an hour. */}
+            <RoundClock
+              seconds={mode === "pomodoro" || onBreak ? clock : clock % 3600}
+              rest={onBreak}
+              time={fmt(clock)}
+              label={onBreak ? "Break time remaining" : mode === "pomodoro" ? "Time remaining" : "Time elapsed"} />
+            <p className="text-sm text-[#f2ead6]">{running ? (onBreak ? "Rest. You've earned it." : "In progress") : clock > 0 && clock !== POMO ? "Paused" : "Starts when you press Start"}</p>
+            <div className="flex flex-wrap justify-center gap-2">
               {running
                 ? <Button size="lg" onClick={() => setRunning(false)} className="!bg-white/15 !text-[#f4f0e8]"><Icon name="pause" size={18} />Pause</Button>
                 : <Button size="lg" onClick={() => setRunning(true)} className="!bg-[#6fa77c] !text-[#0f1a12]"><Icon name="play" size={18} />{clock > 0 && clock !== POMO ? "Resume" : "Start"}</Button>}
@@ -158,6 +163,8 @@ export default function Focus() {
             <Button size="sm" className="!bg-white/70 !text-[#2e3320]" onClick={() => { setBreakPrompt(false); resetClock("pomodoro"); }}>Keep going</Button>
           </div>
         )}
+
+        {cur && <WeekPlan steps={task.steps} />}
 
         {task.steps.length > 0 && (
           <div className="flex flex-wrap items-start justify-between gap-4">
