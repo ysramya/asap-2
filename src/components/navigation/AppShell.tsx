@@ -85,7 +85,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-20 flex h-[calc(56px+env(safe-area-inset-top))] items-center justify-between border-b border-line bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
         <Link href="/" aria-label="ASAP home" className="flex min-h-11 items-center"><Logo /></Link>
         <div className="flex items-center">
-          <LocalTime className="tnum mr-1 text-sm font-semibold text-muted" />
+          <LocalTime compact className="tnum mr-1 text-right text-muted" />
           <button onClick={() => setDrawer(true)} aria-label="Open AI Coach" className="grid size-11 place-items-center rounded-full text-ai-ink hover:bg-ai-soft"><Icon name="spark" /></button>
           <Link href="/settings" aria-label="Settings" className="grid size-11 place-items-center rounded-full hover:bg-sunk"><Icon name="settings" /></Link>
         </div>
@@ -93,6 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className={cx("flex", showPanel && "xl:pr-[360px]")}>
         <main id="main" key={path} className="page-enter mx-auto w-full max-w-[860px] px-4 pb-28 pt-5 sm:px-8 sm:pt-8 md:pb-16 md:pt-12">
+          <LocalTime compact className="tnum mb-3 hidden text-right text-muted md:block lg:hidden" />
           {children}
         </main>
       </div>
