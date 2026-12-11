@@ -1,7 +1,8 @@
 // Server-side bridge to a language model: Google Gemini (GEMINI_API_KEY, has a free tier),
 // or Anthropic (ANTHROPIC_API_KEY). Inactive (501) until one of them is set.
 // Add authentication and a real rate limit before exposing a paid key: the in-memory limiter below is per instance only.
-const GEMINI_MODEL = "gemini-flash-latest";
+// All free. Each model has its own free allowance, so when one is used up or busy the next one answers.
+const GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 const CLAUDE_MODEL = "claude-sonnet-5-5";
 const MAX_IN = 14000;
 const hits = new Map<string, number[]>();
@@ -48,8 +49,8 @@ type Ask = { user: string; json: boolean; max: number; search?: boolean };
 type Source = { title: string; url: string };
 
 /** Returns the reply text (and any web sources), or null when Gemini refuses or fails. */
-async function gemini(key: string, p: Ask): Promise<{ text: string; sources: Source[] } | null> {
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+async function gemini(key: string, model: string, p: Ask): Promise<{ text: string; sources: Source[] } | null> {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "x-goog-api-key": key, "content-type": "application/json" },
     body: JSON.stringify({
@@ -60,7 +61,7 @@ async function gemini(key: string, p: Ask): Promise<{ text: string; sources: Sou
       generationConfig: { maxOutputTokens: p.max + 6000, ...(p.json && !p.search && { responseMimeType: "application/json" }) },
     }),
   });
-  if (!r.ok) { console.error("gemini", r.status, (await r.text()).slice(0, 500)); return null; }
+  if (!r.ok) { console.error("gemini", model, r.status, (await r.text()).slice(0, 500)); return null; }
   const data = (await r.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[] } }[] };
   const c = data.candidates?.[0];
   const text = c?.content?.parts?.filter((x) => !x.thought).map((x) => x.text ?? "").join("");
@@ -100,10 +101,13 @@ export async function POST(req: Request) {
   let sources: Source[] = [];
   let searched = false;
   if (geminiKey) {
-    let out = await gemini(geminiKey, p);
-    searched = !!(out && p.search);
-    // Web search has its own free limit; answer without it rather than fail.
-    if (!out && p.search) out = await gemini(geminiKey, { ...p, search: false });
+    // Web search has its own limit; try it once, then answer without it rather than fail.
+    let out = p.search ? await gemini(geminiKey, GEMINI_MODELS[0], p) : null;
+    searched = !!out;
+    for (const model of GEMINI_MODELS) {
+      if (out) break;
+      out = await gemini(geminiKey, model, { ...p, search: false });
+    }
     if (out) ({ text, sources } = out);
   } else {
     text = await claude(claudeKey!, p);
