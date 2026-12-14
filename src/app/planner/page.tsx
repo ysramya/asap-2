@@ -7,6 +7,7 @@ import { daysUntil, fromISO, localISO, useToday } from "@/lib/date";
 import { estimateMinutes, guessProject, newId, suggestPriority } from "@/lib/planner";
 import { Checkbox, Overlay, cx } from "@/components/ui";
 import { ListenButton, MicButton } from "@/components/ui/Voice";
+import { downloadIcs } from "@/lib/calendar";
 import { whenText } from "@/components/tasks/DueReminder";
 import type { Task } from "@/types";
 
@@ -122,6 +123,10 @@ export default function Calendar() {
       </section>
 
       <button onClick={() => { setPicked(today); setAdding(true); }} className="min-h-12 rounded-full bg-action text-base font-bold text-action-ink">＋ Add a task</button>
+
+      {open.some((t) => t.due) && (
+        <button onClick={() => downloadIcs(open)} className="min-h-12 rounded-full border-2 border-line text-base font-bold">Export to my calendar app</button>
+      )}
 
       <Overlay open={adding} onClose={() => { setAdding(false); setTitle(""); }} title="Tasks for this day">
         <div className="flex max-h-[80dvh] flex-col gap-3 overflow-y-auto p-5">

@@ -7,6 +7,8 @@ import { useApp } from "@/lib/store";
 import { AI_NOTE, MODEL_NOTE, aiConfigured, callAI } from "@/lib/ai";
 import { formatMinutes, newId, stepsFor } from "@/lib/planner";
 import { useRole } from "@/lib/role";
+import { aboutYou } from "@/lib/profile";
+import { googleUrl } from "@/lib/calendar";
 import { localISO } from "@/lib/date";
 import { Stuck } from "@/components/tasks/Stuck";
 import { TaskDetails } from "@/components/tasks/TaskDetails";
@@ -58,7 +60,7 @@ function Guide() {
     setBusy(true);
     try {
       if (!aiConfigured()) throw new Error("off");
-      const r = await callAI<{ steps: Omit<Step, "id" | "done">[]; note?: string }>("steps", { title: task.title, notes: "" });
+      const r = await callAI<{ steps: Omit<Step, "id" | "done">[]; note?: string }>("steps", { title: task.title, notes: "", profile: aboutYou(state.tasks, state.settings) });
       setSteps(r.steps.map((s) => ({ ...s, id: newId(), done: false })));
       dispatch({ type: "update", id: task.id, patch: { basis: { by: "model", note: r.note ?? MODEL_NOTE } } });
     } catch {
@@ -98,6 +100,7 @@ function Guide() {
             {<button onClick={() => setEdit((v) => !v)} aria-pressed={edit} className="h-11 rounded-full border-2 border-line bg-surface px-4 text-sm font-bold">{edit ? "Done" : "✏️ Edit"}</button>}
           </div>
         </div>
+        {task.due && <a href={googleUrl(task)} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center rounded-full border-2 border-line px-4 text-sm font-bold">📅 Add to Google Calendar</a>}
         <p className="mt-2 text-muted">Here&apos;s a starting point. Start with the highlighted step.</p>
         {steps.length > 0 && (
           <p className="tnum mt-1 text-sm font-semibold">{steps.length} steps · about {formatMinutes(remaining)} left</p>

@@ -11,16 +11,17 @@ const SYSTEM = `You help people who are overwhelmed turn work into small, concre
 
 function prompt(b: Record<string, unknown>): { user: string; json: boolean; max: number; search?: boolean } | null {
   const s = (k: string) => String(b[k] ?? "").slice(0, 12000);
+  const about = s("profile") ? `\nHow this person works (use it gently, do not mention it):\n${s("profile")}` : "";
   switch (b.kind) {
     case "steps":
-      return { json: true, max: 1500, user: `Break this task into 3 to 6 steps, each doable in under 25 minutes.\nTask: ${s("title")}\nContext: ${s("notes")}\nReturn only JSON: {"steps":[{"text":"imperative, one action","minutes":number,"doneWhen":"observable finish line","why":"one sentence on why this step is here","confidence":"High|Medium|Low"}],"note":"one sentence on how you decided"}. Use Low confidence when the estimate depends on things you cannot know.` };
+      return { json: true, max: 1500, user: `Break this task into 3 to 6 steps, each doable in under 25 minutes.\nTask: ${s("title")}\nContext: ${s("notes")}${about}\nReturn only JSON: {"steps":[{"text":"imperative, one action","minutes":number,"doneWhen":"observable finish line","why":"one sentence on why this step is here","confidence":"High|Medium|Low"}],"note":"one sentence on how you decided"}. Use Low confidence when the estimate depends on things you cannot know.` };
     case "coach":
-      return { json: false, max: 1200, user: `You are coaching someone who finds it hard to get started, through one small action.\nTheir task: ${s("title")}\nCurrent step: ${s("step")}\nCurrent action: ${s("action")}\nConversation so far:\n${s("history") || "(none yet)"}\nThe reader has ADHD and it may be read aloud: use very simple words, short lines, at most 40 words, no Markdown. If this is the start, show how the action is done with one short example, then ask one question. Otherwise respond to their last answer, help them improve it, and ask only one next question. When you have enough, say so and suggest pressing "Make my document" or starting the Pomodoro timer.` };
+      return { json: false, max: 1200, user: `You are coaching someone who finds it hard to get started, through one small action.\nTheir task: ${s("title")}${about}\nCurrent step: ${s("step")}\nCurrent action: ${s("action")}\nConversation so far:\n${s("history") || "(none yet)"}\nThe reader has ADHD and it may be read aloud: use very simple words, short lines, at most 40 words, no Markdown. If this is the start, show how the action is done with one short example, then ask one question. Otherwise respond to their last answer, help them improve it, and ask only one next question. When you have enough, say so and suggest pressing "Make my document" or starting the Pomodoro timer.` };
     case "coach-doc":
       return { json: false, max: 3000, user: `Write the document this person needs for their task (for example an outline, report, script or checklist), in plain readable Markdown. Use only what they told you and mark anything missing as "To fill in".\nTask: ${s("title")}\nCurrent step: ${s("step")}\nCurrent action: ${s("action")}\nConversation:\n${s("history")}` };
     case "plan-chat":
       return { json: true, max: 2000, search: /research|search|look (it )?up|find out/i.test(s("last")), user: `You are chatting with someone with ADHD who needs help getting a task done. Use very simple words.
-They describe themselves as: ${s("role") || "not said"}. Fit your questions and steps to that.
+They describe themselves as: ${s("role") || "not said"}. Fit your questions and steps to that.${about}
 Conversation so far (oldest first):
 ${s("history")}
 

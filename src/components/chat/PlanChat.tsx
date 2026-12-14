@@ -1,5 +1,6 @@
 "use client";
 import { useRole } from "@/lib/role";
+import { aboutYou } from "@/lib/profile";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/lib/store";
 import { callAI } from "@/lib/ai";
@@ -15,7 +16,7 @@ const level = (n: number): Confidence => (n >= 75 ? "High" : n >= 50 ? "Medium" 
 
 /** Say or type one thing. The AI asks what it needs to know, then lays out the steps. */
 export function PlanChat({ onTalking, onSaved }: { onTalking: (yes: boolean) => void; onSaved: (id: string) => void }) {
-  const { dispatch } = useApp();
+  const { state, dispatch } = useApp();
   const [{ chat }, setData] = useState<Saved>({ chat: [] });
   const [text, setText] = useState("");
   const [thinking, setThinking] = useState(false);
@@ -55,7 +56,7 @@ export function PlanChat({ onTalking, onSaved }: { onTalking: (yes: boolean) => 
       const history = mine
         .map((t) => `${t.me ? "Person" : "You"}: ${t.text}${t.steps ? `\nSteps you gave: ${t.steps.map((s) => s.text).join("; ")}` : ""}`)
         .join("\n").slice(-10000);
-      const r = await callAI<{ message: string; options?: string[]; title?: string; steps?: PlanStep[]; sources?: Turn["sources"] }>("plan-chat", { history, last: v, role: role?.name ?? "" });
+      const r = await callAI<{ message: string; options?: string[]; title?: string; steps?: PlanStep[]; sources?: Turn["sources"] }>("plan-chat", { history, last: v, profile: aboutYou(state.tasks, state.settings), role: role?.name ?? "" });
       back = { me: false, text: r.message, options: r.options?.slice(0, 4), title: r.title, steps: r.steps?.length ? r.steps : undefined, sources: r.sources };
     } catch {
       await new Promise((ok) => setTimeout(ok, 900));

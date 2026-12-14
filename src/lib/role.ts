@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useApp } from "@/lib/store";
 
 /** From the first version: who you are shapes how ASAP talks to you. */
 export const ROLES = [
@@ -11,22 +12,15 @@ export const ROLES = [
 ] as const;
 export type RoleId = (typeof ROLES)[number]["id"];
 
-const KEY = "asap2:role";
-const EVENT = "asap2:role";
-export const readRole = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
-export function saveRole(id: string | null) {
-  try { if (id) localStorage.setItem(KEY, id); else localStorage.removeItem(KEY); } catch {}
-  window.dispatchEvent(new Event(EVENT));
-}
+const KEY = "asap2:role"; // where earlier versions kept the choice
 
-/** `ready` is false until the saved choice has been read, so nothing flashes. */
+/** Kept with the other settings, so it follows the account. `ready` stops anything flashing. */
 export function useRole() {
-  const [data, setData] = useState<{ ready: boolean; id: string | null }>({ ready: false, id: null });
+  const { state, dispatch } = useApp();
+  const id = state.settings.role;
   useEffect(() => {
-    const read = () => setData({ ready: true, id: readRole() });
-    const t = setTimeout(read, 0);
-    window.addEventListener(EVENT, read);
-    return () => { clearTimeout(t); window.removeEventListener(EVENT, read); };
-  }, []);
-  return { ready: data.ready, chosen: data.id !== null, role: ROLES.find((r) => r.id === data.id) ?? null };
+    if (!state.hydrated || id) return;
+    try { const old = localStorage.getItem(KEY); if (old) dispatch({ type: "settings", patch: { role: old } }); } catch {}
+  }, [state.hydrated, id, dispatch]);
+  return { ready: state.hydrated, chosen: !!id, role: ROLES.find((r) => r.id === id) ?? null };
 }

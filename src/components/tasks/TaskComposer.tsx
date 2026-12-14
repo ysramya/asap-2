@@ -6,6 +6,7 @@ import { Icon } from "@/components/ui/Icon";
 import { MicButton } from "@/components/ui/Voice";
 import { StepHow } from "@/components/tasks/StepHow";
 import { AI_NOTE, MODEL_NOTE, aiConfigured, callAI } from "@/lib/ai";
+import { aboutYou } from "@/lib/profile";
 import { estimateMinutes, guessProject, newId, projectsOf, stepsFor, suggestPriority } from "@/lib/planner";
 import type { Priority, Step } from "@/types";
 
@@ -34,7 +35,7 @@ export function TaskComposer({ addToToday = false, id = "composer" }: { addToTod
     setBusy(true);
     try {
       if (!aiConfigured()) throw new Error("off");
-      const r = await callAI<{ steps: Omit<Step, "id" | "done">[] }>("steps", { title: clean, notes: "" });
+      const r = await callAI<{ steps: Omit<Step, "id" | "done">[] }>("steps", { title: clean, notes: "", profile: aboutYou(state.tasks, state.settings) });
       setDraft(r.steps.map((s) => ({ ...s, id: newId(), done: false })));
       setByModel(true);
     } catch {

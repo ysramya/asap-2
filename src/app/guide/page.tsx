@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useApp } from "@/lib/store";
 import { aiConfigured, callAI } from "@/lib/ai";
+import { aboutYou } from "@/lib/profile";
 import { draftDoc, opening, reply } from "@/lib/coach";
 import { Button, EmptyState, cx } from "@/components/ui";
 import { Pomodoro } from "@/components/tasks/Pomodoro";
@@ -16,6 +17,7 @@ type Saved = { chat: Msg[]; doc: string };
 /** Back-and-forth help with one action, then a document, then a timer to work on it. */
 function Coach({ title, step, action }: { title: string; step: string; action: string }) {
   const key = `asap2:coach:${title}:${action}`;
+  const { state } = useApp();
   const [{ chat, doc }, setData] = useState<Saved>({ chat: [], doc: "" });
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,7 +34,7 @@ function Coach({ title, step, action }: { title: string; step: string; action: s
   const ask = async (c: Msg[]) => {
     try {
       if (!aiConfigured()) throw new Error("off");
-      const r = await callAI<{ text: string }>("coach", { title, step, action, history: history(c) });
+      const r = await callAI<{ text: string }>("coach", { title, step, action, profile: aboutYou(state.tasks, state.settings), history: history(c) });
       setOffline(false);
       return r.text;
     } catch {

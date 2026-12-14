@@ -46,6 +46,10 @@ export type Settings = {
   guidance: Guidance;
   askOpen: boolean;
   garden?: boolean; // optional garden; undefined means on
+  role?: string;    // who they said they are at welcome ("skip" if they passed)
+  about?: string;   // their own note on how they work
+  learn?: boolean;  // learn from finished tasks; undefined means on
+  stepSize?: "auto" | "small" | "normal";
 };
 /** Cumulative and permanent. Stages only ever move forward. 1 seed, 2 seedling, 3 bloom. */
 export type YardKind = "flower" | "shrub" | "creeper" | "tree" | "bench" | "lantern" | "planter" | "table" | "firepit" | "bbq" | "pond" | "gazebo";

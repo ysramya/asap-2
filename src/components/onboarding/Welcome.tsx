@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
-import { ROLES, saveRole, type RoleId } from "@/lib/role";
+import { ROLES, type RoleId } from "@/lib/role";
+import { useApp } from "@/lib/store";
 import { cx } from "@/components/ui";
 import { ListenButton } from "@/components/ui/Voice";
 
 /** The first screen: one question, big answers. */
 export function Welcome() {
+  const { dispatch } = useApp();
   const [pick, setPick] = useState<RoleId | null>(null);
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 py-4">
@@ -23,8 +25,8 @@ export function Welcome() {
           </button>
         ))}
       </div>
-      <button type="button" disabled={!pick} onClick={() => saveRole(pick)} className="min-h-14 rounded-full bg-action text-lg font-bold text-action-ink disabled:opacity-40">Continue</button>
-      <button type="button" onClick={() => saveRole("skip")} className="min-h-11 text-sm font-semibold text-muted underline">Skip for now</button>
+      <button type="button" disabled={!pick} onClick={() => dispatch({ type: "settings", patch: { role: pick! } })} className="min-h-14 rounded-full bg-action text-lg font-bold text-action-ink disabled:opacity-40">Continue</button>
+      <button type="button" onClick={() => dispatch({ type: "settings", patch: { role: "skip" } })} className="min-h-11 text-sm font-semibold text-muted underline">Skip for now</button>
     </div>
   );
 }
