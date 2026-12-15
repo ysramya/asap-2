@@ -110,6 +110,7 @@ export function SignIn({ reset, onReset }: { reset?: boolean; onReset?: () => vo
           {inputs}
           <p role="status" className="min-h-5 text-sm font-semibold text-action">{note}</p>
           {mode === "in" && <button className={link} onClick={() => go("forgot")}>Forgot password?</button>}
+          <a href="/privacy" className="text-xs font-semibold text-muted underline">Privacy</a>
         </div>
       </div>
     </main>

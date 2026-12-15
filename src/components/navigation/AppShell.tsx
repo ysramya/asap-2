@@ -36,6 +36,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [state.hydrated, state.tasks, today, dispatch]);
 
+  if (path === "/privacy") return children;
+
   if (!state.hydrated)
     return <div className="grid min-h-dvh place-items-center"><div className="skeleton h-6 w-32" role="status" aria-label="Loading" /></div>;
 

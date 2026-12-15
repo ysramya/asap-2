@@ -1,4 +1,5 @@
 "use client";
+import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useApp } from "@/lib/store";
@@ -19,6 +20,7 @@ function forgetDevice() {
 
 export function AccountGate({ children }: { children: React.ReactNode }) {
   const { state, dispatch } = useApp();
+  const path = usePathname();
   const [user, setUser] = useState<{ id: string; email: string } | null | undefined>(supabase ? undefined : null);
   const [ready, setReady] = useState<string | null>(null); // user id whose data has loaded
   const [resetting, setResetting] = useState(false);
@@ -90,7 +92,7 @@ export function AccountGate({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, [snapshot, id, ready]);
 
-  if (!supabase) return children;
+  if (!supabase || path === "/privacy") return children; // the privacy page is public
   const loading = <div className="grid min-h-dvh place-items-center"><div className="skeleton h-6 w-32" role="status" aria-label="Loading" /></div>;
   if (user === undefined) return loading;
   if (!user) return <SignIn />;
