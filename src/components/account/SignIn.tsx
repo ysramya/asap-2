@@ -18,8 +18,8 @@ const LOGO = {
     </svg>
   ),
 };
-// Only the providers switched on in Supabase, e.g. NEXT_PUBLIC_OAUTH=google. Empty shows no buttons.
-const PROVIDERS = ([["google", "Google"]] as const).filter(([id]) => (process.env.NEXT_PUBLIC_OAUTH ?? "").split(",").includes(id));
+// Only providers switched on in Supabase. NEXT_PUBLIC_OAUTH overrides the list; empty shows no buttons.
+const PROVIDERS = ([["google", "Google"]] as const).filter(([id]) => (process.env.NEXT_PUBLIC_OAUTH ?? "google").split(",").includes(id));
 const link = "min-h-11 text-sm font-semibold text-muted underline";
 
 export function SignIn({ reset, onReset }: { reset?: boolean; onReset?: () => void }) {
