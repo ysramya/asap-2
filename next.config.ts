@@ -9,10 +9,12 @@ const nextConfig: NextConfig = {
   },
   // The new design is a self-contained app served from /public.
   async rewrites() {
-    return [
-      { source: "/", destination: "/studio.html" },
-      { source: "/studio", destination: "/studio.html" },
-    ];
+    return {
+      beforeFiles: [
+        { source: "/", destination: "/studio.html" },
+        { source: "/studio", destination: "/studio.html" },
+      ],
+    };
   },
   turbopack: {
     rules: {
