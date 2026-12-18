@@ -7,6 +7,13 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_AI_ENABLED: process.env.NEXT_PUBLIC_AI_ENABLED || String(hasKey),
   },
+  // The new design is a self-contained app served from /public.
+  async rewrites() {
+    return [
+      { source: "/", destination: "/studio.html" },
+      { source: "/studio", destination: "/studio.html" },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
